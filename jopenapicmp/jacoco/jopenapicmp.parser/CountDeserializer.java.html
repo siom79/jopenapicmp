@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CountDeserializer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.parser</a> &gt; <span class="el_source">CountDeserializer.java</span></div><h1>CountDeserializer.java</h1><pre class="source lang-java linenums">package jopenapicmp.parser;
+
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.deser.std.StdScalarDeserializer;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+
+/**
+ * Reads lengths and numbers of elements. Values that exceed the range of an integer are practically unlimited
+ * and are replaced by the largest integer.
+ */
+class CountDeserializer extends StdScalarDeserializer&lt;Integer&gt; {
+<span class="fc" id="L15">	private static final BigDecimal MAX = BigDecimal.valueOf(Integer.MAX_VALUE);</span>
+
+	CountDeserializer() {
+<span class="fc" id="L18">		super(Integer.class);</span>
+<span class="fc" id="L19">	}</span>
+
+	@Override
+	public Integer deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+<span class="pc bpc" id="L23" title="1 of 4 branches missed.">		if (parser.currentToken().isNumeric() &amp;&amp; parser.getDecimalValue().compareTo(MAX) &gt; 0) {</span>
+<span class="fc" id="L24">			return Integer.MAX_VALUE;</span>
+		}
+<span class="fc" id="L26">		return _parseInteger(parser, context, Integer.class);</span>
+	}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

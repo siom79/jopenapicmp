@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HtmlReport.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.output.html</a> &gt; <span class="el_source">HtmlReport.java</span></div><h1>HtmlReport.java</h1><pre class="source lang-java linenums">package jopenapicmp.output.html;
+
+import jopenapicmp.cmp.ApiCompatibilityChange;
+import lombok.Getter;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
+
+/**
+ * Content of the HTML report: one card per operation, channel, component, etc. that has changed.
+ */
+@Getter
+<span class="fc" id="L16">public class HtmlReport {</span>
+
+	/** Compatibility of a change, ordered from harmless to severe. */
+<span class="fc" id="L19">	public enum Severity {</span>
+		/** the component is not used by the rest of the specification */
+<span class="fc" id="L21">		NOT_USED,</span>
+		/** no compatibility rule exists for this change or for this part of the specification */
+<span class="fc" id="L23">		NOT_RATED,</span>
+<span class="fc" id="L24">		COMPATIBLE,</span>
+<span class="fc" id="L25">		FORWARD_INCOMPATIBLE,</span>
+<span class="fc" id="L26">		BACKWARD_INCOMPATIBLE</span>
+	}
+
+<span class="fc" id="L29">	public enum Status {</span>
+<span class="fc" id="L30">		NEW, REMOVED, MODIFIED</span>
+	}
+
+<span class="fc" id="L33">	public enum SemverLevel {</span>
+<span class="fc" id="L34">		NONE, PATCH, MINOR, MAJOR</span>
+	}
+
+<span class="fc" id="L37">	private final List&lt;Card&gt; cards = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L38">	private String specification = &quot;&quot;;</span>
+<span class="fc" id="L39">	private String oldSpecificationVersion;</span>
+<span class="fc" id="L40">	private String newSpecificationVersion;</span>
+<span class="fc" id="L41">	private String oldApiVersion;</span>
+<span class="fc" id="L42">	private String newApiVersion;</span>
+
+	void setSpecification(String name, String oldVersion, String newVersion) {
+<span class="fc" id="L45">		this.specification = name;</span>
+<span class="fc" id="L46">		this.oldSpecificationVersion = oldVersion;</span>
+<span class="fc" id="L47">		this.newSpecificationVersion = newVersion;</span>
+<span class="fc" id="L48">	}</span>
+
+	void setApiVersions(String oldVersion, String newVersion) {
+<span class="fc" id="L51">		this.oldApiVersion = oldVersion;</span>
+<span class="fc" id="L52">		this.newApiVersion = newVersion;</span>
+<span class="fc" id="L53">	}</span>
+
+	public Stream&lt;Row&gt; rows() {
+<span class="fc" id="L56">		return cards.stream().flatMap(Card::rows);</span>
+	}
+
+	/** Changes of components are not counted, as they are counted where the component is used. */
+	public long count(Severity severity) {
+<span class="fc bfc" id="L61" title="All 4 branches covered.">		return rows().filter(r -&gt; !r.isComponent() &amp;&amp; r.getSeverity() == severity).count();</span>
+	}
+
+	public SemverLevel getSemverLevel() {
+<span class="fc bfc" id="L65" title="All 2 branches covered.">		if (count(Severity.BACKWARD_INCOMPATIBLE) &gt; 0) {</span>
+<span class="fc" id="L66">			return SemverLevel.MAJOR;</span>
+		}
+<span class="pc bpc" id="L68" title="1 of 4 branches missed.">		boolean hasNewElement = cards.stream().filter(Card::isRated).flatMap(Card::rows).anyMatch(r -&gt; r.isElement() &amp;&amp; r.getStatus() == Status.NEW);</span>
+<span class="pc bpc" id="L69" title="1 of 4 branches missed.">		if (count(Severity.FORWARD_INCOMPATIBLE) &gt; 0 || hasNewElement) {</span>
+<span class="fc" id="L70">			return SemverLevel.MINOR;</span>
+		}
+<span class="fc bfc" id="L72" title="All 2 branches covered.">		return rows().findAny().isPresent() ? SemverLevel.PATCH : SemverLevel.NONE;</span>
+	}
+
+	@Getter
+	public static class Card {
+		/** e.g. operation, channel, schema */
+<span class="fc" id="L78">		private final String kind;</span>
+		/** muted part of the title, e.g. the HTTP method */
+<span class="fc" id="L80">		private final String prefix;</span>
+<span class="fc" id="L81">		private final String name;</span>
+<span class="fc" id="L82">		private final Status status;</span>
+<span class="fc" id="L83">		private final boolean rated;</span>
+<span class="fc" id="L84">		private final List&lt;Group&gt; groups = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L86">		Card(String kind, String prefix, String name, Status status, boolean rated) {</span>
+<span class="fc" id="L87">			this.kind = kind;</span>
+<span class="fc" id="L88">			this.prefix = prefix;</span>
+<span class="fc" id="L89">			this.name = name;</span>
+<span class="fc" id="L90">			this.status = status;</span>
+<span class="fc" id="L91">			this.rated = rated;</span>
+<span class="fc" id="L92">		}</span>
+
+		public String getTitle() {
+<span class="fc" id="L95">			return prefix + name;</span>
+		}
+
+		Group group(String title) {
+<span class="fc bfc" id="L99" title="All 2 branches covered.">			for (Group group : groups) {</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">				if (group.getTitle().equals(title)) {</span>
+<span class="fc" id="L101">					return group;</span>
+				}
+<span class="fc" id="L103">			}</span>
+<span class="fc" id="L104">			Group group = new Group(title);</span>
+<span class="fc" id="L105">			groups.add(group);</span>
+<span class="fc" id="L106">			return group;</span>
+		}
+
+		public Stream&lt;Row&gt; rows() {
+<span class="fc" id="L110">			return groups.stream().flatMap(g -&gt; g.getRows().stream());</span>
+		}
+
+		public long count(Severity severity) {
+<span class="fc bfc" id="L114" title="All 2 branches covered.">			return rows().filter(r -&gt; r.getSeverity() == severity).count();</span>
+		}
+
+		public long count(Status rowStatus) {
+<span class="fc bfc" id="L118" title="All 2 branches covered.">			return rows().filter(r -&gt; r.getStatus() == rowStatus).count();</span>
+		}
+
+		public Severity getSeverity() {
+<span class="fc" id="L122">			return rows().map(Row::getSeverity).max(Severity::compareTo).orElse(Severity.NOT_RATED);</span>
+		}
+	}
+
+	@Getter
+	public static class Group {
+<span class="fc" id="L128">		private final String title;</span>
+<span class="fc" id="L129">		private final List&lt;Row&gt; rows = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L131">		Group(String title) {</span>
+<span class="fc" id="L132">			this.title = title;</span>
+<span class="fc" id="L133">		}</span>
+	}
+
+	@Getter
+	public static class Row {
+		/** what has changed, e.g. property, response, description */
+<span class="fc" id="L139">		private final String noun;</span>
+		/** where it has changed, e.g. 200 › application/json › name.maxLength */
+<span class="fc" id="L141">		private final String member;</span>
+<span class="fc" id="L142">		private final Status status;</span>
+<span class="fc" id="L143">		private final Severity severity;</span>
+<span class="fc" id="L144">		private final List&lt;ApiCompatibilityChange&gt; changes;</span>
+		/** true for a part of the specification with own attributes, false for a single value */
+<span class="fc" id="L146">		private final boolean element;</span>
+<span class="fc" id="L147">		private final List&lt;String&gt; oldLines;</span>
+<span class="fc" id="L148">		private final List&lt;String&gt; newLines;</span>
+		/** true if this is the change of the definition of a component, which is rated where the component is used */
+<span class="fc" id="L150">		private final boolean component;</span>
+		/** the places where the changed component is used, the most severe ones first */
+<span class="fc" id="L152">		private final List&lt;Usage&gt; usages;</span>
+
+		Row(String noun, String member, Status status, boolean rated, List&lt;ApiCompatibilityChange&gt; changes, boolean element,
+<span class="fc" id="L155">			List&lt;String&gt; oldLines, List&lt;String&gt; newLines) {</span>
+<span class="fc" id="L156">			this.noun = noun;</span>
+<span class="fc" id="L157">			this.member = member;</span>
+<span class="fc" id="L158">			this.status = status;</span>
+<span class="fc" id="L159">			this.changes = changes;</span>
+<span class="fc" id="L160">			this.element = element;</span>
+<span class="fc" id="L161">			this.oldLines = oldLines;</span>
+<span class="fc" id="L162">			this.newLines = newLines;</span>
+<span class="fc bfc" id="L163" title="All 4 branches covered.">			this.severity = rated &amp;&amp; !changes.isEmpty() ? toSeverity(changes) : Severity.NOT_RATED;</span>
+<span class="fc" id="L164">			this.component = false;</span>
+<span class="fc" id="L165">			this.usages = Collections.emptyList();</span>
+<span class="fc" id="L166">		}</span>
+
+		/** Creates the change of a component from the same change at the places where the component is used. */
+<span class="fc" id="L169">		private Row(Row row, List&lt;Usage&gt; usages, Severity severityWithoutUsage) {</span>
+<span class="fc" id="L170">			this.noun = row.noun;</span>
+<span class="fc" id="L171">			this.member = row.member;</span>
+<span class="fc" id="L172">			this.status = row.status;</span>
+<span class="fc" id="L173">			this.changes = Collections.emptyList();</span>
+<span class="fc" id="L174">			this.element = row.element;</span>
+<span class="fc" id="L175">			this.oldLines = row.oldLines;</span>
+<span class="fc" id="L176">			this.newLines = row.newLines;</span>
+<span class="fc" id="L177">			this.component = true;</span>
+<span class="fc" id="L178">			this.usages = new ArrayList&lt;&gt;(usages);</span>
+<span class="fc" id="L179">			this.usages.sort(Comparator.comparing((Usage u) -&gt; u.getRow().getSeverity()).reversed());</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">			this.severity = this.usages.isEmpty() ? severityWithoutUsage : this.usages.get(0).getRow().getSeverity();</span>
+<span class="fc" id="L181">		}</span>
+
+		Row asComponent(List&lt;Usage&gt; usagesOfRow, Severity severityWithoutUsage) {
+<span class="fc" id="L184">			return new Row(this, usagesOfRow, severityWithoutUsage);</span>
+		}
+
+		private static Severity toSeverity(List&lt;ApiCompatibilityChange&gt; changes) {
+<span class="fc bfc" id="L188" title="All 4 branches covered.">			if (changes.stream().anyMatch(c -&gt; !c.isBackwardCompatible())) {</span>
+<span class="fc" id="L189">				return Severity.BACKWARD_INCOMPATIBLE;</span>
+			}
+<span class="fc bfc" id="L191" title="All 4 branches covered.">			if (changes.stream().anyMatch(c -&gt; !c.isForwardCompatible())) {</span>
+<span class="fc" id="L192">				return Severity.FORWARD_INCOMPATIBLE;</span>
+			}
+<span class="fc" id="L194">			return Severity.COMPATIBLE;</span>
+		}
+	}
+
+	/** A place where a component is used. */
+	@Getter
+	public static class Usage {
+		/** title of the card, e.g. GET /pets */
+<span class="fc" id="L202">		private final String title;</span>
+		/** place within the card, e.g. Responses › 200 › application/json */
+<span class="fc" id="L204">		private final String place;</span>
+		/** the change at this place */
+<span class="fc" id="L206">		private final Row row;</span>
+
+<span class="fc" id="L208">		Usage(String title, String place, Row row) {</span>
+<span class="fc" id="L209">			this.title = title;</span>
+<span class="fc" id="L210">			this.place = place;</span>
+<span class="fc" id="L211">			this.row = row;</span>
+<span class="fc" id="L212">		}</span>
+	}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

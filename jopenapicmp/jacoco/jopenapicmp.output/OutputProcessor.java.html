@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OutputProcessor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">io.github.siom79.jopenapicmp:jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.output</a> &gt; <span class="el_source">OutputProcessor.java</span></div><h1>OutputProcessor.java</h1><pre class="source lang-java linenums">package jopenapicmp.output;
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>OutputProcessor.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.output</a> &gt; <span class="el_source">OutputProcessor.java</span></div><h1>OutputProcessor.java</h1><pre class="source lang-java linenums">package jopenapicmp.output;
 
 import jopenapicmp.JAsyncApiCmpTechnicalException;
 import jopenapicmp.cmp.ChangeStatus;
@@ -8,231 +8,258 @@ import jopenapicmp.model.Model;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class OutputProcessor {
 
     private final OutputSink ot;
 
-<span class="fc" id="L16">    public OutputProcessor(OutputSink outputSink) {</span>
-<span class="fc" id="L17">        this.ot = outputSink;</span>
-<span class="fc" id="L18">    }</span>
+<span class="fc" id="L17">    public OutputProcessor(OutputSink outputSink) {</span>
+<span class="fc" id="L18">        this.ot = outputSink;</span>
+<span class="fc" id="L19">    }</span>
 
     public void process(ObjectDiff objectDiff) {
-<span class="fc" id="L21">        printTopLevel(ot, objectDiff, new Indent(0, false));</span>
-<span class="fc" id="L22">    }</span>
+<span class="fc" id="L22">        printTopLevel(ot, objectDiff, new Indent(0, false));</span>
+<span class="fc" id="L23">    }</span>
 
     private void printTopLevel(OutputSink ot, ObjectDiff objectDiff, Indent indent) {
-<span class="fc" id="L25">        Field[] declaredFields = objectDiff.getType().getDeclaredFields();</span>
-<span class="fc bfc" id="L26" title="All 2 branches covered.">        for (Field field : declaredFields) {</span>
-<span class="fc" id="L27">            Class&lt;?&gt; type = field.getType();</span>
-<span class="fc" id="L28">            String name = field.getName();</span>
-<span class="fc bfc" id="L29" title="All 2 branches covered.">            if (type == String.class) {</span>
-<span class="fc" id="L30">				StringDiff stringDiff = objectDiff.getStringDiffs().get(name);</span>
-<span class="pc bpc" id="L31" title="1 of 2 branches missed.">				if (stringDiff != null) {</span>
-<span class="fc" id="L32">					printStringDiff(ot, indent, name, stringDiff);</span>
+<span class="fc" id="L26">        Field[] declaredFields = objectDiff.getType().getDeclaredFields();</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">        for (Field field : declaredFields) {</span>
+<span class="fc" id="L28">            Class&lt;?&gt; type = field.getType();</span>
+<span class="fc" id="L29">            String name = field.getName();</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">            if (type == String.class) {</span>
+<span class="fc" id="L31">				StringDiff stringDiff = objectDiff.getStringDiffs().get(name);</span>
+<span class="pc bpc" id="L32" title="1 of 2 branches missed.">				if (stringDiff != null) {</span>
+<span class="fc" id="L33">					printStringDiff(ot, indent, name, stringDiff);</span>
 				}
-<span class="pc bpc" id="L34" title="1 of 2 branches missed.">			} else if (type == int.class) {</span>
-<span class="nc" id="L35">				IntegerDiff integerDiff = objectDiff.getIntegerDiffs().get(name);</span>
-<span class="nc bnc" id="L36" title="All 2 branches missed.">				if (integerDiff != null) {</span>
-<span class="nc" id="L37">					printIntegerDiff(ot, indent, name, integerDiff);</span>
+<span class="pc bpc" id="L35" title="1 of 2 branches missed.">			} else if (type == int.class) {</span>
+<span class="nc" id="L36">				IntegerDiff integerDiff = objectDiff.getIntegerDiffs().get(name);</span>
+<span class="nc bnc" id="L37" title="All 2 branches missed.">				if (integerDiff != null) {</span>
+<span class="nc" id="L38">					printIntegerDiff(ot, indent, name, integerDiff);</span>
 				}
-<span class="pc bfc" id="L39" title="All 2 branches covered.">			} else if (type == Map.class) {</span>
-<span class="fc" id="L40">                MapDiff mapDiff = objectDiff.getMapDiffs().get(name);</span>
-<span class="pc bpc" id="L41" title="1 of 2 branches missed.">                if (mapDiff != null) {</span>
-<span class="fc" id="L42">                    printMapDiff(ot, indent, name, mapDiff);</span>
+<span class="pc bfc" id="L40" title="All 2 branches covered.">			} else if (type == Map.class) {</span>
+<span class="fc" id="L41">                MapDiff mapDiff = objectDiff.getMapDiffs().get(name);</span>
+<span class="pc bpc" id="L42" title="1 of 2 branches missed.">                if (mapDiff != null) {</span>
+<span class="fc" id="L43">                    printMapDiff(ot, indent, name, mapDiff);</span>
                 }
-<span class="fc bfc" id="L44" title="All 2 branches covered.">            } else if (type == List.class) {</span>
-<span class="fc" id="L45">                ListDiff listDiff = objectDiff.getListDiffs().get(name);</span>
-<span class="pc bpc" id="L46" title="1 of 2 branches missed.">                if (listDiff != null) {</span>
-<span class="fc" id="L47">                    printListDiff(ot, indent, name, listDiff);</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">            } else if (type == List.class) {</span>
+<span class="fc" id="L46">                ListDiff listDiff = objectDiff.getListDiffs().get(name);</span>
+<span class="pc bpc" id="L47" title="1 of 2 branches missed.">                if (listDiff != null) {</span>
+<span class="fc" id="L48">                    printListDiff(ot, indent, name, listDiff);</span>
                 }
-<span class="fc" id="L49">            } else {</span>
-<span class="fc" id="L50">                ObjectDiff objectDiff1 = objectDiff.getObjectDiffs().get(name);</span>
-<span class="fc bfc" id="L51" title="All 2 branches covered.">                if (objectDiff1 != null) {</span>
-<span class="fc" id="L52">                    printObjectDiff(ot, indent, name, objectDiff1);</span>
+<span class="fc" id="L50">            } else {</span>
+<span class="fc" id="L51">                ObjectDiff objectDiff1 = objectDiff.getObjectDiffs().get(name);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">                if (objectDiff1 != null) {</span>
+<span class="fc" id="L53">                    printObjectDiff(ot, indent, name, objectDiff1);</span>
                 }
             }
         }
-<span class="fc" id="L56">    }</span>
+<span class="fc" id="L57">    }</span>
 
 	private void process(OutputSink ot, ObjectDiff objectDiff, Indent indent) {
-<span class="fc" id="L59">		boolean printRef = printRefField(ot, indent, objectDiff);</span>
-<span class="fc bfc" id="L60" title="All 2 branches covered.">		if (!printRef) {</span>
-<span class="fc bfc" id="L61" title="All 2 branches covered.">			for (Map.Entry&lt;String, StringDiff&gt; stringDiff : objectDiff.getStringDiffs().entrySet()) {</span>
-<span class="fc" id="L62">				String key = stringDiff.getKey();</span>
-<span class="fc" id="L63">				StringDiff value = stringDiff.getValue();</span>
-<span class="fc" id="L64">				printStringDiff(ot, indent, key, value);</span>
-<span class="fc" id="L65">			}</span>
-<span class="fc bfc" id="L66" title="All 2 branches covered.">			for (Map.Entry&lt;String, ObjectDiff&gt; objectDiffEntry : objectDiff.getObjectDiffs().entrySet()) {</span>
-<span class="fc" id="L67">				printObjectDiff(ot, indent, objectDiffEntry.getKey(), objectDiffEntry.getValue());</span>
-<span class="fc" id="L68">			}</span>
-<span class="fc bfc" id="L69" title="All 2 branches covered.">			for (Map.Entry&lt;String, MapDiff&gt; mapDiffEntry : objectDiff.getMapDiffs().entrySet()) {</span>
-<span class="fc" id="L70">				printMapDiff(ot, indent, mapDiffEntry.getKey(), mapDiffEntry.getValue());</span>
-<span class="fc" id="L71">			}</span>
-<span class="fc bfc" id="L72" title="All 2 branches covered.">			for (Map.Entry&lt;String, ListDiff&gt; listDiffEntry : objectDiff.getListDiffs().entrySet()) {</span>
-<span class="fc" id="L73">				printListDiff(ot, indent, listDiffEntry.getKey(), listDiffEntry.getValue());</span>
-<span class="fc" id="L74">			}</span>
-<span class="fc bfc" id="L75" title="All 2 branches covered.">			if (objectDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
-<span class="fc" id="L76">				printModel(ot, indent, objectDiff.getNewValue(), objectDiff.getChangeStatus());</span>
-<span class="fc bfc" id="L77" title="All 2 branches covered.">			} else if (objectDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L78">				printModel(ot, indent, objectDiff.getOldValue(), objectDiff.getChangeStatus());</span>
+<span class="fc" id="L60">		boolean printRef = printRefField(ot, indent, objectDiff);</span>
+<span class="fc bfc" id="L61" title="All 2 branches covered.">		if (!printRef) {</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">			for (Map.Entry&lt;String, StringDiff&gt; stringDiff : objectDiff.getStringDiffs().entrySet()) {</span>
+<span class="fc" id="L63">				String key = stringDiff.getKey();</span>
+<span class="fc" id="L64">				StringDiff value = stringDiff.getValue();</span>
+<span class="fc" id="L65">				printStringDiff(ot, indent, key, value);</span>
+<span class="fc" id="L66">			}</span>
+<span class="fc bfc" id="L67" title="All 2 branches covered.">			for (Map.Entry&lt;String, ObjectDiff&gt; objectDiffEntry : objectDiff.getObjectDiffs().entrySet()) {</span>
+<span class="fc" id="L68">				printObjectDiff(ot, indent, objectDiffEntry.getKey(), objectDiffEntry.getValue());</span>
+<span class="fc" id="L69">			}</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">			for (Map.Entry&lt;String, MapDiff&gt; mapDiffEntry : objectDiff.getMapDiffs().entrySet()) {</span>
+<span class="fc" id="L71">				printMapDiff(ot, indent, mapDiffEntry.getKey(), mapDiffEntry.getValue());</span>
+<span class="fc" id="L72">			}</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">			for (Map.Entry&lt;String, ListDiff&gt; listDiffEntry : objectDiff.getListDiffs().entrySet()) {</span>
+<span class="fc" id="L74">				printListDiff(ot, indent, listDiffEntry.getKey(), listDiffEntry.getValue());</span>
+<span class="fc" id="L75">			}</span>
+<span class="fc bfc" id="L76" title="All 2 branches covered.">			for (Map.Entry&lt;String, IntegerDiff&gt; integerDiffEntry : objectDiff.getIntegerDiffs().entrySet()) {</span>
+<span class="fc" id="L77">				printIntegerDiff(ot, indent, integerDiffEntry.getKey(), integerDiffEntry.getValue());</span>
+<span class="fc" id="L78">			}</span>
+<span class="fc bfc" id="L79" title="All 2 branches covered.">			for (Map.Entry&lt;String, NumberDiff&gt; numberDiffEntry : objectDiff.getNumberDiffs().entrySet()) {</span>
+<span class="fc" id="L80">				printNumberDiff(ot, indent, numberDiffEntry.getKey(), numberDiffEntry.getValue());</span>
+<span class="fc" id="L81">			}</span>
+<span class="fc bfc" id="L82" title="All 2 branches covered.">			for (Map.Entry&lt;String, BooleanDiff&gt; booleanDiffEntry : objectDiff.getBooleanDiffs().entrySet()) {</span>
+<span class="fc" id="L83">				printBooleanDiff(ot, indent, booleanDiffEntry.getKey(), booleanDiffEntry.getValue());</span>
+<span class="fc" id="L84">			}</span>
+<span class="fc bfc" id="L85" title="All 2 branches covered.">			if (objectDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L86">				printModel(ot, indent, objectDiff.getNewValue(), objectDiff.getChangeStatus());</span>
+<span class="fc bfc" id="L87" title="All 2 branches covered.">			} else if (objectDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L88">				printModel(ot, indent, objectDiff.getOldValue(), objectDiff.getChangeStatus());</span>
 			}
 		}
-<span class="fc" id="L81">    }</span>
+<span class="fc" id="L91">    }</span>
 
 	private boolean printRefField(OutputSink ot, Indent indent, ObjectDiff objectDiff) {
-<span class="fc" id="L84">		StringDiff stringDiff = objectDiff.getStringDiffs().get(&quot;ref&quot;);</span>
-<span class="fc bfc" id="L85" title="All 4 branches covered.">		if (stringDiff != null &amp;&amp; !stringDiff.isNull()) {</span>
-<span class="fc" id="L86">			ot.stringDiff(indent, &quot;ref&quot;, stringDiff.getOldValue(), stringDiff.getNewValue(), stringDiff.getChangeStatus(), null);</span>
-<span class="fc" id="L87">			return true;</span>
+<span class="fc" id="L94">		StringDiff stringDiff = objectDiff.getStringDiffs().get(&quot;ref&quot;);</span>
+<span class="fc bfc" id="L95" title="All 4 branches covered.">		if (stringDiff != null &amp;&amp; !stringDiff.isNull()) {</span>
+<span class="fc" id="L96">			ot.stringDiff(indent, &quot;ref&quot;, stringDiff.getOldValue(), stringDiff.getNewValue(), stringDiff.getChangeStatus(), null);</span>
+<span class="fc" id="L97">			return true;</span>
 		}
-<span class="fc" id="L89">		return false;</span>
+<span class="fc" id="L99">		return false;</span>
 	}
 
 	private void printListDiff(OutputSink ot, Indent indent, String key, ListDiff listDiff) {
-<span class="fc bfc" id="L93" title="All 2 branches covered.">        if (!listDiff.isEmpty()) {</span>
-<span class="fc" id="L94">            ot.listDiffStart(indent, key, listDiff.getChangeStatus());</span>
-<span class="fc bfc" id="L95" title="All 2 branches covered.">            for (ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry : listDiff.getListDiffsEntries()) {</span>
-<span class="fc" id="L96">                printListDiffEntries(ot, indent.incDefault(), listDiffEntry);</span>
-<span class="fc" id="L97">            }</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        if (!listDiff.isEmpty()) {</span>
+<span class="fc" id="L104">            ot.listDiffStart(indent, key, listDiff.getChangeStatus());</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">            for (ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry : listDiff.getListDiffsEntries()) {</span>
+<span class="fc" id="L106">                printListDiffEntries(ot, indent.incDefault(), listDiffEntry);</span>
+<span class="fc" id="L107">            }</span>
         }
-<span class="fc" id="L99">    }</span>
+<span class="fc" id="L109">    }</span>
 
     private void printListDiffEntries(OutputSink ot, Indent indent, ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry) {
-<span class="fc bfc" id="L102" title="All 2 branches covered.">        if (listDiffEntry.getType() == ListDiff.ListDiffEntryType.STRING) {</span>
-<span class="pc bpc" id="L103" title="2 of 3 branches missed.">            switch (listDiffEntry.getChangeStatus()) {</span>
+<span class="fc bfc" id="L112" title="All 2 branches covered.">        if (listDiffEntry.getType() == ListDiff.ListDiffEntryType.STRING) {</span>
+<span class="pc bpc" id="L113" title="1 of 3 branches missed.">            switch (listDiffEntry.getChangeStatus()) {</span>
 				case UNCHANGED:
 				case ADDED:
-<span class="fc" id="L106">                        ot.listDiffEntryString(indent, listDiffEntry.getNewValue(), listDiffEntry.getChangeStatus(), listDiffEntry);</span>
-<span class="fc" id="L107">						break;</span>
+<span class="fc" id="L116">                        ot.listDiffEntryString(indent, listDiffEntry.getNewValue(), listDiffEntry.getChangeStatus(), listDiffEntry);</span>
+<span class="fc" id="L117">						break;</span>
 				case REMOVED:
-<span class="nc" id="L109">                        ot.listDiffEntryString(indent, listDiffEntry.getOldValue(), listDiffEntry.getChangeStatus(), listDiffEntry);</span>
-<span class="fc" id="L110">						break;</span>
+<span class="fc" id="L119">                        ot.listDiffEntryString(indent, listDiffEntry.getOldValue(), listDiffEntry.getChangeStatus(), listDiffEntry);</span>
+<span class="fc" id="L120">						break;</span>
             }
-<span class="pc bpc" id="L112" title="1 of 2 branches missed.">        } else if (listDiffEntry.getType() == ListDiff.ListDiffEntryType.MODEL) {</span>
-<span class="fc" id="L113">            ot.listDiffModelStart(indent);</span>
-<span class="fc" id="L114">            ObjectDiff objectDiff = listDiffEntry.getObjectDiff();</span>
-<span class="pc bpc" id="L115" title="1 of 2 branches missed.">            if (!objectDiff.isNull()) {</span>
-<span class="fc" id="L116">                printObjectDiff(ot, indent.incListIndent().nextTimeNoIndent(), objectDiff);</span>
+<span class="pc bpc" id="L122" title="1 of 2 branches missed.">        } else if (listDiffEntry.getType() == ListDiff.ListDiffEntryType.MODEL) {</span>
+<span class="fc" id="L123">            ot.listDiffModelStart(indent);</span>
+<span class="fc" id="L124">            ObjectDiff objectDiff = listDiffEntry.getObjectDiff();</span>
+<span class="pc bpc" id="L125" title="1 of 2 branches missed.">            if (!objectDiff.isNull()) {</span>
+<span class="fc" id="L126">                printObjectDiff(ot, indent.incListIndent().nextTimeNoIndent(), objectDiff);</span>
             }
         }
-<span class="fc" id="L119">    }</span>
+<span class="fc" id="L129">    }</span>
 
     private void printMapDiff(OutputSink ot, Indent indent, String key, MapDiff mapDiff) {
-<span class="fc bfc" id="L122" title="All 2 branches covered.">        if (!mapDiff.isEmpty()) {</span>
-<span class="fc" id="L123">            ot.mapDiffStart(indent, key, mapDiff.getChangeStatus());</span>
-<span class="fc bfc" id="L124" title="All 2 branches covered.">            for (Map.Entry&lt;String, MapDiff.MapDiffEntry&gt; mapDiffEntry : mapDiff.getMapDiffEntries().entrySet()) {</span>
-<span class="fc" id="L125">                printMapDiffEntries(ot, indent.incDefault(), mapDiffEntry.getKey(), mapDiffEntry.getValue());</span>
-<span class="fc" id="L126">            }</span>
+<span class="fc bfc" id="L132" title="All 2 branches covered.">        if (!mapDiff.isEmpty()) {</span>
+<span class="fc" id="L133">            ot.mapDiffStart(indent, key, mapDiff.getChangeStatus());</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">            for (Map.Entry&lt;String, MapDiff.MapDiffEntry&gt; mapDiffEntry : mapDiff.getMapDiffEntries().entrySet()) {</span>
+<span class="fc" id="L135">                printMapDiffEntries(ot, indent.incDefault(), mapDiffEntry.getKey(), mapDiffEntry.getValue());</span>
+<span class="fc" id="L136">            }</span>
         }
-<span class="fc" id="L128">    }</span>
+<span class="fc" id="L138">    }</span>
 
     private void printMapDiffEntries(OutputSink ot, Indent indent, String key, MapDiff.MapDiffEntry mapDiffEntry) {
-<span class="fc" id="L131">        ot.mapDiffEntry(indent, key, mapDiffEntry.getChangeStatus(), mapDiffEntry);</span>
-<span class="fc" id="L132">        ObjectDiff objectDiff = mapDiffEntry.getObjectDiff();</span>
-<span class="pc bpc" id="L133" title="1 of 2 branches missed.">        if (!objectDiff.isNull()) {</span>
-<span class="fc" id="L134">            process(ot, objectDiff, indent.incDefault());</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">        if (mapDiffEntry.getStringDiff() != null) {</span>
+<span class="fc" id="L142">            printStringDiff(ot, indent, key, mapDiffEntry.getStringDiff());</span>
+<span class="fc" id="L143">            return;</span>
         }
-<span class="fc" id="L136">    }</span>
+<span class="fc" id="L145">        ot.mapDiffEntry(indent, key, mapDiffEntry.getChangeStatus(), mapDiffEntry);</span>
+<span class="fc" id="L146">        ObjectDiff objectDiff = mapDiffEntry.getObjectDiff();</span>
+<span class="pc bpc" id="L147" title="1 of 2 branches missed.">        if (!objectDiff.isNull()) {</span>
+<span class="fc" id="L148">            process(ot, objectDiff, indent.incDefault());</span>
+        }
+<span class="fc" id="L150">    }</span>
 
     private void printObjectDiff(OutputSink ot, Indent indent, String key, ObjectDiff objectDiff) {
-<span class="fc bfc" id="L139" title="All 2 branches covered.">        if (!objectDiff.isNull()) {</span>
-<span class="fc" id="L140">            ot.objectDiffStart(indent, key, objectDiff.getChangeStatus());</span>
-<span class="fc" id="L141">            printObjectDiff(ot, indent.incDefault(), objectDiff);</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        if (!objectDiff.isNull()) {</span>
+<span class="fc" id="L154">            ot.objectDiffStart(indent, key, objectDiff.getChangeStatus(), objectDiff);</span>
+<span class="fc" id="L155">            printObjectDiff(ot, indent.incDefault(), objectDiff);</span>
         }
-<span class="fc" id="L143">    }</span>
+<span class="fc" id="L157">    }</span>
 
     private void printObjectDiff(OutputSink ot, Indent indent, ObjectDiff objectDiff) {
-<span class="fc bfc" id="L146" title="All 2 branches covered.">        if (objectDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
-<span class="fc" id="L147">            printModel(ot, indent, objectDiff.getNewValue(), objectDiff.getChangeStatus());</span>
-<span class="fc bfc" id="L148" title="All 2 branches covered.">        } else if (objectDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L149">            printModel(ot, indent, objectDiff.getOldValue(), objectDiff.getChangeStatus());</span>
+<span class="fc bfc" id="L160" title="All 2 branches covered.">        if (objectDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L161">            printModel(ot, indent, objectDiff.getNewValue(), objectDiff.getChangeStatus());</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        } else if (objectDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L163">            printModel(ot, indent, objectDiff.getOldValue(), objectDiff.getChangeStatus());</span>
         } else {
-<span class="fc" id="L151">            process(ot, objectDiff, indent);</span>
+<span class="fc" id="L165">            process(ot, objectDiff, indent);</span>
         }
-<span class="fc" id="L153">    }</span>
+<span class="fc" id="L167">    }</span>
 
     private void printModel(OutputSink os, Indent indent, Model model, ChangeStatus changeStatus) {
         try {
-<span class="fc" id="L157">            Class&lt;? extends Model&gt; aClass = model.getClass();</span>
-<span class="fc" id="L158">            Field[] declaredFields = aClass.getDeclaredFields();</span>
-<span class="fc" id="L159">			boolean refField = printRefField(os, indent, model, changeStatus, declaredFields);</span>
-<span class="fc bfc" id="L160" title="All 2 branches covered.">			if (!refField) {</span>
-<span class="fc bfc" id="L161" title="All 2 branches covered.">				for (Field field : declaredFields) {</span>
-<span class="fc" id="L162">					field.setAccessible(true);</span>
-<span class="fc" id="L163">					Class&lt;?&gt; type = field.getType();</span>
-<span class="fc" id="L164">					Object value = field.get(model);</span>
-<span class="fc bfc" id="L165" title="All 2 branches covered.">					if (value != null) {</span>
-<span class="fc bfc" id="L166" title="All 2 branches covered.">						if (String.class.isAssignableFrom(type)) {</span>
-<span class="fc" id="L167">							os.stringDiff(indent, field.getName(), (String) value, changeStatus, null);</span>
-<span class="pc bpc" id="L168" title="1 of 2 branches missed.">						} else if (Integer.class.isAssignableFrom(type)) {</span>
-<span class="nc" id="L169">							os.stringDiff(indent, field.getName(), value.toString(), changeStatus, null);</span>
-<span class="fc bfc" id="L170" title="All 2 branches covered.">						} else if (Map.class.isAssignableFrom(type)) {</span>
-<span class="fc" id="L171">							Map&lt;String, Object&gt; map = (Map&lt;String, Object&gt;) value;</span>
-<span class="pc bpc" id="L172" title="1 of 2 branches missed.">							for (Map.Entry&lt;String, Object&gt; entry : map.entrySet()) {</span>
-<span class="nc" id="L173">								Object entryValue = entry.getValue();</span>
-<span class="nc bnc" id="L174" title="All 2 branches missed.">								if (entryValue instanceof String) {</span>
-<span class="nc" id="L175">									os.stringDiff(indent, entry.getKey(), (String) entryValue, changeStatus, null);</span>
-<span class="nc bnc" id="L176" title="All 2 branches missed.">								} else if (entryValue instanceof Model) {</span>
-<span class="nc" id="L177">									os.stringDiff(indent, entry.getKey(), entryValue.toString(), changeStatus, null);</span>
-<span class="nc" id="L178">									printModel(os, indent.incDefault(), (Model) entryValue, changeStatus);</span>
+<span class="fc" id="L171">            Class&lt;? extends Model&gt; aClass = model.getClass();</span>
+<span class="fc" id="L172">            Field[] declaredFields = aClass.getDeclaredFields();</span>
+<span class="fc" id="L173">			boolean refField = printRefField(os, indent, model, changeStatus, declaredFields);</span>
+<span class="pc bpc" id="L174" title="1 of 2 branches missed.">			if (!refField) {</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">				for (Field field : declaredFields) {</span>
+<span class="fc" id="L176">					field.setAccessible(true);</span>
+<span class="fc" id="L177">					Class&lt;?&gt; type = field.getType();</span>
+<span class="fc" id="L178">					Object value = field.get(model);</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">					if (value != null) {</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">						if (String.class.isAssignableFrom(type)) {</span>
+<span class="fc" id="L181">							os.stringDiff(indent, field.getName(), (String) value, changeStatus, null);</span>
+<span class="pc bpc" id="L182" title="1 of 2 branches missed.">						} else if (Number.class.isAssignableFrom(type)) {</span>
+<span class="nc" id="L183">							os.stringDiff(indent, field.getName(), value.toString(), changeStatus, null);</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">						} else if (Map.class.isAssignableFrom(type)) {</span>
+<span class="fc" id="L185">							Map&lt;String, Object&gt; map = (Map&lt;String, Object&gt;) value;</span>
+<span class="fc bfc" id="L186" title="All 2 branches covered.">							for (Map.Entry&lt;String, Object&gt; entry : map.entrySet()) {</span>
+<span class="fc" id="L187">								Object entryValue = entry.getValue();</span>
+<span class="pc bpc" id="L188" title="1 of 2 branches missed.">								if (entryValue instanceof String) {</span>
+<span class="nc" id="L189">									os.stringDiff(indent, entry.getKey(), (String) entryValue, changeStatus, null);</span>
+<span class="pc bpc" id="L190" title="1 of 2 branches missed.">								} else if (entryValue instanceof Model) {</span>
+<span class="fc" id="L191">									os.stringDiff(indent, entry.getKey(), &quot;&quot;, changeStatus, null);</span>
+<span class="fc" id="L192">									printModel(os, indent.incDefault(), (Model) entryValue, changeStatus);</span>
 								}
-<span class="nc" id="L180">							}</span>
-<span class="fc bfc" id="L181" title="All 2 branches covered.">						} else if (List.class.isAssignableFrom(type)) {</span>
-<span class="fc" id="L182">							List list = (List) value;</span>
-<span class="pc bpc" id="L183" title="1 of 2 branches missed.">							if (!list.isEmpty()) {</span>
-<span class="nc" id="L184">								Object o = list.get(0);</span>
-<span class="nc bnc" id="L185" title="All 2 branches missed.">								if (o instanceof String) {</span>
-<span class="nc" id="L186">									os.listDiffStart(indent, field.getName(), changeStatus);</span>
-<span class="nc bnc" id="L187" title="All 2 branches missed.">									for (Object s : list) {</span>
-<span class="nc" id="L188">										os.listDiffEntryString(indent, s, changeStatus, null);</span>
-<span class="nc" id="L189">									}</span>
-<span class="nc bnc" id="L190" title="All 2 branches missed.">								} else if (o instanceof Model) {</span>
-<span class="nc" id="L191">									os.listDiffStart(indent, field.getName(), changeStatus);</span>
-<span class="nc bnc" id="L192" title="All 2 branches missed.">									for (Object m : list) {</span>
-<span class="nc" id="L193">										os.listDiffEntryMap(indent.incDefault());</span>
-<span class="nc" id="L194">										printModel(os, indent.incDefault().incListIndent().nextTimeNoIndent(), (Model) m, ChangeStatus.ADDED);</span>
-<span class="nc" id="L195">									}</span>
+<span class="fc" id="L194">							}</span>
+<span class="fc bfc" id="L195" title="All 2 branches covered.">						} else if (List.class.isAssignableFrom(type)) {</span>
+<span class="fc" id="L196">							List list = (List) value;</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">							if (!list.isEmpty()) {</span>
+<span class="fc" id="L198">								Object o = list.get(0);</span>
+<span class="pc bpc" id="L199" title="1 of 2 branches missed.">								if (o instanceof String) {</span>
+<span class="fc" id="L200">									os.listDiffStart(indent, field.getName(), changeStatus);</span>
+<span class="fc bfc" id="L201" title="All 2 branches covered.">									for (Object s : list) {</span>
+<span class="fc" id="L202">										os.listDiffEntryString(indent, s, changeStatus, null);</span>
+<span class="fc" id="L203">									}</span>
+<span class="nc bnc" id="L204" title="All 2 branches missed.">								} else if (o instanceof Model) {</span>
+<span class="nc" id="L205">									os.listDiffStart(indent, field.getName(), changeStatus);</span>
+<span class="nc bnc" id="L206" title="All 2 branches missed.">									for (Object m : list) {</span>
+<span class="nc" id="L207">										os.listDiffEntryMap(indent.incDefault());</span>
+<span class="nc" id="L208">										printModel(os, indent.incDefault().incListIndent().nextTimeNoIndent(), (Model) m, ChangeStatus.ADDED);</span>
+<span class="nc" id="L209">									}</span>
 								}
 							}
-<span class="fc bfc" id="L198" title="All 2 branches covered.">						} else if (Model.class.isAssignableFrom(type)) {</span>
-<span class="fc" id="L199">							Model m = (Model) value;</span>
-<span class="fc" id="L200">							printModel(os, indent.incDefault(), m, changeStatus);</span>
+<span class="fc bfc" id="L212" title="All 2 branches covered.">						} else if (Model.class.isAssignableFrom(type)) {</span>
+<span class="fc" id="L213">							Model m = (Model) value;</span>
+<span class="fc" id="L214">							printModel(os, indent.incDefault(), m, changeStatus);</span>
 						}
 					}
 				}
 			}
-<span class="nc" id="L205">        } catch (SecurityException | IllegalAccessException e) {</span>
-<span class="nc" id="L206">            throw new JAsyncApiCmpTechnicalException(&quot;Failed to access field: &quot; + e.getMessage(), e);</span>
-<span class="fc" id="L207">        }</span>
-<span class="fc" id="L208">    }</span>
+<span class="nc" id="L219">        } catch (SecurityException | IllegalAccessException e) {</span>
+<span class="nc" id="L220">            throw new JAsyncApiCmpTechnicalException(&quot;Failed to access field: &quot; + e.getMessage(), e);</span>
+<span class="fc" id="L221">        }</span>
+<span class="fc" id="L222">    }</span>
 
 	private static boolean printRefField(OutputSink ot, Indent indent, Model model, ChangeStatus changeStatus, Field[] declaredFields) throws IllegalAccessException {
-<span class="fc" id="L211">		boolean refField = false;</span>
-<span class="fc bfc" id="L212" title="All 2 branches covered.">		for (Field field : declaredFields) {</span>
-<span class="fc bfc" id="L213" title="All 2 branches covered.">			if (&quot;ref&quot;.equals(field.getName())) {</span>
-<span class="fc" id="L214">				field.setAccessible(true);</span>
-<span class="fc" id="L215">				Object value = field.get(model);</span>
-<span class="pc bpc" id="L216" title="1 of 4 branches missed.">				refField = value instanceof String &amp;&amp; !((String) value).isEmpty();</span>
-<span class="fc bfc" id="L217" title="All 2 branches covered.">				if (refField) {</span>
-<span class="fc" id="L218">					ot.stringDiff(indent, field.getName(), (String) value, changeStatus, null);</span>
-<span class="fc" id="L219">					break;</span>
+<span class="fc" id="L225">		boolean refField = false;</span>
+<span class="fc bfc" id="L226" title="All 2 branches covered.">		for (Field field : declaredFields) {</span>
+<span class="fc bfc" id="L227" title="All 2 branches covered.">			if (&quot;ref&quot;.equals(field.getName())) {</span>
+<span class="fc" id="L228">				field.setAccessible(true);</span>
+<span class="fc" id="L229">				Object value = field.get(model);</span>
+<span class="pc bpc" id="L230" title="3 of 4 branches missed.">				refField = value instanceof String &amp;&amp; !((String) value).isEmpty();</span>
+<span class="pc bpc" id="L231" title="1 of 2 branches missed.">				if (refField) {</span>
+<span class="nc" id="L232">					ot.stringDiff(indent, field.getName(), (String) value, changeStatus, null);</span>
+<span class="nc" id="L233">					break;</span>
 				}
 			}
 		}
-<span class="fc" id="L223">		return refField;</span>
+<span class="fc" id="L237">		return refField;</span>
 	}
 
 	private void printStringDiff(OutputSink ot, Indent indent, String key, StringDiff value) {
-<span class="fc bfc" id="L227" title="All 2 branches covered.">        if (!value.isNull()) {</span>
-<span class="fc" id="L228">            ot.stringDiff(indent, key, value.getOldValue(), value.getNewValue(), value.getChangeStatus(), value);</span>
+<span class="fc bfc" id="L241" title="All 2 branches covered.">        if (!value.isNull()) {</span>
+<span class="fc" id="L242">            ot.stringDiff(indent, key, value.getOldValue(), value.getNewValue(), value.getChangeStatus(), value);</span>
         }
-<span class="fc" id="L230">    }</span>
+<span class="fc" id="L244">    }</span>
+
+	/* the model does not know whether an unchanged value was present in the specification, hence only changes are printed */
+	private void printBooleanDiff(OutputSink ot, Indent indent, String name, BooleanDiff booleanDiff) {
+<span class="fc bfc" id="L248" title="All 2 branches covered.">		if (booleanDiff.getChangeStatus() == ChangeStatus.CHANGED) {</span>
+<span class="fc" id="L249">			ot.stringDiff(indent, name, String.valueOf(booleanDiff.isOldValue()), String.valueOf(booleanDiff.isNewValue()), booleanDiff.getChangeStatus(), booleanDiff);</span>
+		}
+<span class="fc" id="L251">	}</span>
+
+	private void printNumberDiff(OutputSink ot, Indent indent, String name, NumberDiff numberDiff) {
+<span class="fc bfc" id="L254" title="All 2 branches covered.">		if (!numberDiff.isNull()) {</span>
+<span class="fc" id="L255">			ot.stringDiff(indent, name, Objects.toString(numberDiff.getOldValue(), null), Objects.toString(numberDiff.getNewValue(), null), numberDiff.getChangeStatus(), numberDiff);</span>
+		}
+<span class="fc" id="L257">	}</span>
 
 	private void printIntegerDiff(OutputSink ot, Indent indent, String name, IntegerDiff integerDiff) {
-<span class="nc bnc" id="L233" title="All 2 branches missed.">		if (!integerDiff.isNull()) {</span>
-<span class="nc" id="L234">			ot.integerDiff(indent, name, integerDiff.getOldValue(), integerDiff.getNewValue(), integerDiff.getChangeStatus(), integerDiff);</span>
+<span class="fc bfc" id="L260" title="All 2 branches covered.">		if (!integerDiff.isNull()) {</span>
+<span class="fc" id="L261">			ot.integerDiff(indent, name, integerDiff.getOldValue(), integerDiff.getNewValue(), integerDiff.getChangeStatus(), integerDiff);</span>
 		}
-<span class="nc" id="L236">	}</span>
+<span class="fc" id="L263">	}</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

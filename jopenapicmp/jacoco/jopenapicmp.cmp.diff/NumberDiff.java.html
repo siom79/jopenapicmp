@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>NumberDiff.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.cmp.diff</a> &gt; <span class="el_source">NumberDiff.java</span></div><h1>NumberDiff.java</h1><pre class="source lang-java linenums">package jopenapicmp.cmp.diff;
+
+import jopenapicmp.cmp.ApiCompatibilityChange;
+import jopenapicmp.cmp.ChangeStatus;
+import jopenapicmp.cmp.compat.HasCompatibilityChanges;
+import jopenapicmp.model.Model;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+@Getter
+<span class="pc" id="L16">@Setter</span>
+<span class="nc" id="L17">@ToString</span>
+<span class="fc" id="L18">public class NumberDiff implements DiffModel, HasCompatibilityChanges {</span>
+<span class="nc" id="L19">	private Model oldModel;</span>
+<span class="nc" id="L20">	private Model newModel;</span>
+<span class="fc" id="L21">	private BigDecimal oldValue;</span>
+<span class="fc" id="L22">	private BigDecimal newValue;</span>
+<span class="fc" id="L23">	private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
+<span class="fc" id="L24">	private List&lt;ApiCompatibilityChange&gt; apiCompatibilityChanges = new ArrayList&lt;&gt;();</span>
+
+	public static NumberDiff compare(Model oldModel, Model newModel, BigDecimal oldValue, BigDecimal newValue) {
+<span class="fc" id="L27">		NumberDiff numberDiff = new NumberDiff();</span>
+<span class="fc" id="L28">		numberDiff.setOldModel(oldModel);</span>
+<span class="fc" id="L29">		numberDiff.setNewModel(newModel);</span>
+<span class="fc" id="L30">		numberDiff.setOldValue(oldValue);</span>
+<span class="fc" id="L31">		numberDiff.setNewValue(newValue);</span>
+<span class="pc bpc" id="L32" title="1 of 4 branches missed.">		if (oldValue == null &amp;&amp; newValue == null) {</span>
+<span class="fc" id="L33">			numberDiff.setChangeStatus(ChangeStatus.UNCHANGED);</span>
+<span class="pc bpc" id="L34" title="1 of 2 branches missed.">		} else if (oldValue == null) {</span>
+<span class="nc" id="L35">			numberDiff.setChangeStatus(ChangeStatus.ADDED);</span>
+<span class="pc bpc" id="L36" title="1 of 2 branches missed.">		} else if (newValue == null) {</span>
+<span class="nc" id="L37">			numberDiff.setChangeStatus(ChangeStatus.REMOVED);</span>
+		} else {
+<span class="fc bfc" id="L39" title="All 2 branches covered.">			if (oldValue.compareTo(newValue) == 0) {</span>
+<span class="fc" id="L40">				numberDiff.setChangeStatus(ChangeStatus.UNCHANGED);</span>
+			} else {
+<span class="fc" id="L42">				numberDiff.setChangeStatus(ChangeStatus.CHANGED);</span>
+			}
+		}
+<span class="fc" id="L45">		return numberDiff;</span>
+	}
+
+	public boolean isNull() {
+<span class="pc bpc" id="L49" title="1 of 4 branches missed.">		return oldValue == null &amp;&amp; newValue == null;</span>
+	}
+
+	public void addCompatibilityChange(ApiCompatibilityChange apiCompatibilityChange) {
+<span class="fc" id="L53">		this.apiCompatibilityChanges.add(apiCompatibilityChange);</span>
+<span class="fc" id="L54">	}</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

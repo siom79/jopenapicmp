@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Main.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">io.github.siom79.jopenapicmp:jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp</a> &gt; <span class="el_source">Main.java</span></div><h1>Main.java</h1><pre class="source lang-java linenums">package jopenapicmp;
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Main.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp</a> &gt; <span class="el_source">Main.java</span></div><h1>Main.java</h1><pre class="source lang-java linenums">package jopenapicmp;
 
 import jopenapicmp.cli.CliParser;
 import jopenapicmp.cmp.ApiComparator;
@@ -12,51 +12,68 @@ import jopenapicmp.model.asyncapi.AsyncApi;
 import jopenapicmp.model.openapi.OpenApi;
 import jopenapicmp.output.OutputProcessor;
 import jopenapicmp.output.StdoutOutputSink;
+import jopenapicmp.output.html.HtmlReportRenderer;
 import jopenapicmp.parser.ApiParser;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-<span class="nc" id="L20">public class Main {</span>
-<span class="fc" id="L21">    private static final Logger LOGGER = Logger.getLogger(Main.class.getName());</span>
+<span class="nc" id="L25">public class Main {</span>
+<span class="fc" id="L26">    private static final Logger LOGGER = Logger.getLogger(Main.class.getName());</span>
 
     public static void main(String[] args) {
         try {
-<span class="fc" id="L25">            CliParser cliParser = new CliParser();</span>
-<span class="fc" id="L26">            Config config = cliParser.parse(args);</span>
-<span class="fc" id="L27">            ConfigValidator configValidator = new ConfigValidator();</span>
-<span class="fc" id="L28">            configValidator.validate(config);</span>
-<span class="fc" id="L29">			ObjectDiff diff = getObjectDiff(config);</span>
-<span class="fc" id="L30">			StdoutOutputSink stdoutOutputTracker = new StdoutOutputSink();</span>
-<span class="fc" id="L31">            OutputProcessor stdoutYamlOutput = new OutputProcessor(stdoutOutputTracker);</span>
-<span class="fc" id="L32">            stdoutYamlOutput.process(diff);</span>
-<span class="fc" id="L33">            System.out.println(stdoutOutputTracker);</span>
-<span class="fc" id="L34">        } catch (JAsyncApiCmpUserException e) {</span>
-<span class="fc" id="L35">            System.err.println(e.getMessage());</span>
-<span class="fc" id="L36">        } catch (Exception e) {</span>
-<span class="fc" id="L37">            LOGGER.log(Level.SEVERE, &quot;Execution failed: &quot; + e.getMessage(), e);</span>
-<span class="fc" id="L38">        }</span>
-<span class="fc" id="L39">    }</span>
+<span class="fc" id="L30">            CliParser cliParser = new CliParser();</span>
+<span class="fc" id="L31">            Config config = cliParser.parse(args);</span>
+<span class="fc" id="L32">            ConfigValidator configValidator = new ConfigValidator();</span>
+<span class="fc" id="L33">            configValidator.validate(config);</span>
+<span class="fc" id="L34">			ObjectDiff diff = getObjectDiff(config);</span>
+<span class="fc" id="L35">			StdoutOutputSink stdoutOutputTracker = new StdoutOutputSink();</span>
+<span class="fc" id="L36">            OutputProcessor stdoutYamlOutput = new OutputProcessor(stdoutOutputTracker);</span>
+<span class="fc" id="L37">            stdoutYamlOutput.process(diff);</span>
+<span class="fc" id="L38">            System.out.println(stdoutOutputTracker);</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">            if (config.getHtmlFile() != null) {</span>
+<span class="fc" id="L40">                writeHtmlReport(config, diff);</span>
+            }
+<span class="fc" id="L42">        } catch (JAsyncApiCmpUserException e) {</span>
+<span class="fc" id="L43">            System.err.println(e.getMessage());</span>
+<span class="fc" id="L44">        } catch (Exception e) {</span>
+<span class="fc" id="L45">            LOGGER.log(Level.SEVERE, &quot;Execution failed: &quot; + e.getMessage(), e);</span>
+<span class="fc" id="L46">        }</span>
+<span class="fc" id="L47">    }</span>
+
+	private static void writeHtmlReport(Config config, ObjectDiff diff) {
+<span class="fc" id="L50">		String html = HtmlReportRenderer.render(diff, config.getOldPath(), config.getNewPath());</span>
+		try {
+<span class="fc" id="L52">			Files.write(Paths.get(config.getHtmlFile()), html.getBytes(StandardCharsets.UTF_8));</span>
+<span class="nc" id="L53">		} catch (IOException e) {</span>
+<span class="nc" id="L54">			throw new JAsyncApiCmpUserException(&quot;Failed to write HTML report to &quot; + config.getHtmlFile() + &quot;: &quot; + e, e);</span>
+<span class="fc" id="L55">		}</span>
+<span class="fc" id="L56">	}</span>
 
 	private static ObjectDiff getObjectDiff(Config config) {
-<span class="fc" id="L42">		FileLoader fileLoader = new FileLoader();</span>
-<span class="fc" id="L43">		byte[] oldFile = fileLoader.loadFileFromDisc(config.getOldPath());</span>
-<span class="fc" id="L44">		byte[] newFile = fileLoader.loadFileFromDisc(config.getNewPath());</span>
-<span class="fc" id="L45">		ApiParser apiParser = new ApiParser();</span>
-<span class="fc" id="L46">		Api oldApi = apiParser.parse(oldFile, config.getOldPath());</span>
-<span class="fc" id="L47">		Api newApi = apiParser.parse(newFile, config.getNewPath());</span>
-<span class="fc" id="L48">		ApiComparator comparator = new ApiComparator();</span>
+<span class="fc" id="L59">		FileLoader fileLoader = new FileLoader();</span>
+<span class="fc" id="L60">		byte[] oldFile = fileLoader.loadFileFromDisc(config.getOldPath());</span>
+<span class="fc" id="L61">		byte[] newFile = fileLoader.loadFileFromDisc(config.getNewPath());</span>
+<span class="fc" id="L62">		ApiParser apiParser = new ApiParser();</span>
+<span class="fc" id="L63">		Api oldApi = apiParser.parse(oldFile, config.getOldPath());</span>
+<span class="fc" id="L64">		Api newApi = apiParser.parse(newFile, config.getNewPath());</span>
+<span class="fc" id="L65">		ApiComparator comparator = new ApiComparator();</span>
 		ObjectDiff objectDiff;
-<span class="pc bpc" id="L50" title="2 of 4 branches missed.">		if (oldApi instanceof AsyncApi &amp;&amp; newApi instanceof AsyncApi) {</span>
-<span class="fc" id="L51">			objectDiff = comparator.compare((AsyncApi) oldApi, (AsyncApi) newApi);</span>
-<span class="nc bnc" id="L52" title="All 4 branches missed.">		} else if (oldApi instanceof OpenApi &amp;&amp; newApi instanceof OpenApi) {</span>
-<span class="nc" id="L53">			objectDiff = comparator.compare((OpenApi) oldApi, (OpenApi) newApi);</span>
+<span class="pc bpc" id="L67" title="1 of 4 branches missed.">		if (oldApi instanceof AsyncApi &amp;&amp; newApi instanceof AsyncApi) {</span>
+<span class="fc" id="L68">			objectDiff = comparator.compare((AsyncApi) oldApi, (AsyncApi) newApi);</span>
+<span class="pc bpc" id="L69" title="2 of 4 branches missed.">		} else if (oldApi instanceof OpenApi &amp;&amp; newApi instanceof OpenApi) {</span>
+<span class="fc" id="L70">			objectDiff = comparator.compare((OpenApi) oldApi, (OpenApi) newApi);</span>
 		} else {
-<span class="nc" id="L55">			throw new JAsyncApiCmpUserException(&quot;Unable to compare AsyncApi vs. OpenApi.&quot;);</span>
+<span class="nc" id="L72">			throw new JAsyncApiCmpUserException(&quot;Unable to compare AsyncApi vs. OpenApi.&quot;);</span>
 		}
-<span class="fc" id="L57">		ApiCompatibilityCheck apiCompatibilityCheck = new ApiCompatibilityCheck();</span>
-<span class="fc" id="L58">		objectDiff = apiCompatibilityCheck.check(objectDiff);</span>
-<span class="fc" id="L59">		return objectDiff;</span>
+<span class="fc" id="L74">		ApiCompatibilityCheck apiCompatibilityCheck = new ApiCompatibilityCheck();</span>
+<span class="fc" id="L75">		objectDiff = apiCompatibilityCheck.check(objectDiff);</span>
+<span class="fc" id="L76">		return objectDiff;</span>
 	}
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

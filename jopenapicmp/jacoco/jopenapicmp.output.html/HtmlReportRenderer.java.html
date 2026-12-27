@@ -1,0 +1,413 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HtmlReportRenderer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.output.html</a> &gt; <span class="el_source">HtmlReportRenderer.java</span></div><h1>HtmlReportRenderer.java</h1><pre class="source lang-java linenums">package jopenapicmp.output.html;
+
+import jopenapicmp.JAsyncApiCmpTechnicalException;
+import jopenapicmp.cmp.ApiCompatibilityChange;
+import jopenapicmp.cmp.diff.ObjectDiff;
+import jopenapicmp.output.html.HtmlReport.Card;
+import jopenapicmp.output.html.HtmlReport.Group;
+import jopenapicmp.output.html.HtmlReport.Row;
+import jopenapicmp.output.html.HtmlReport.Severity;
+import jopenapicmp.output.html.HtmlReport.Status;
+import jopenapicmp.output.html.HtmlReport.Usage;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * Renders the result of the comparison as a single HTML file without external dependencies.
+ */
+public class HtmlReportRenderer {
+	private static final String TITLE = &quot;jopenapicmp-Report&quot;;
+	private static final String CHEVRON = &quot;&lt;svg class=\&quot;chev\&quot; viewBox=\&quot;0 0 16 16\&quot; aria-hidden=\&quot;true\&quot;&gt;&quot;
+		+ &quot;&lt;path d=\&quot;M5 3l5 5-5 5\&quot; fill=\&quot;none\&quot; stroke=\&quot;currentColor\&quot; stroke-width=\&quot;2\&quot;/&gt;&lt;/svg&gt;&quot;;
+
+	/** the most severe ones are shown, a common component may be used by all operations */
+	private static final int MAX_USAGES = 10;
+
+	private final HtmlReport report;
+	private final String oldName;
+	private final String newName;
+	private final ZonedDateTime created;
+<span class="fc" id="L43">	private final StringBuilder sb = new StringBuilder();</span>
+<span class="fc" id="L44">	private final Set&lt;String&gt; usedIds = new HashSet&lt;&gt;();</span>
+	/** ids of the cards and rows */
+<span class="fc" id="L46">	private final Map&lt;Object, String&gt; ids = new IdentityHashMap&lt;&gt;();</span>
+
+<span class="fc" id="L48">	HtmlReportRenderer(HtmlReport report, String oldName, String newName, ZonedDateTime created) {</span>
+<span class="fc" id="L49">		this.report = report;</span>
+<span class="fc" id="L50">		this.oldName = oldName;</span>
+<span class="fc" id="L51">		this.newName = newName;</span>
+<span class="fc" id="L52">		this.created = created;</span>
+<span class="fc" id="L53">	}</span>
+
+	/**
+	 * @param objectDiff the result of the comparison, after the compatibility check
+	 * @param oldName    name of the old version, e.g. its file name
+	 * @param newName    name of the new version, e.g. its file name
+	 * @return the HTML document
+	 */
+	public static String render(ObjectDiff objectDiff, String oldName, String newName) {
+<span class="fc" id="L62">		return new HtmlReportRenderer(HtmlReportModelBuilder.build(objectDiff), oldName, newName, ZonedDateTime.now()).render();</span>
+	}
+
+	String render() {
+<span class="fc" id="L66">		assignIds();</span>
+<span class="fc" id="L67">		sb.append(&quot;&lt;!DOCTYPE html&gt;\n&lt;html lang=\&quot;en\&quot;&gt;\n&lt;head&gt;\n&lt;meta charset=\&quot;utf-8\&quot;&gt;\n&quot;)</span>
+<span class="fc" id="L68">			.append(&quot;&lt;meta name=\&quot;viewport\&quot; content=\&quot;width=device-width, initial-scale=1\&quot;&gt;\n&quot;)</span>
+<span class="fc" id="L69">			.append(&quot;&lt;meta name=\&quot;generator\&quot; content=\&quot;jopenapicmp\&quot;&gt;\n&quot;)</span>
+<span class="fc" id="L70">			.append(&quot;&lt;title&gt;&quot;).append(TITLE).append(&quot;&lt;/title&gt;\n&quot;)</span>
+<span class="fc" id="L71">			.append(&quot;&lt;script&gt;\n&quot;).append(resource(&quot;theme.js&quot;)).append(&quot;&lt;/script&gt;\n&quot;)</span>
+<span class="fc" id="L72">			.append(&quot;&lt;style&gt;\n&quot;).append(resource(&quot;report.css&quot;)).append(&quot;&lt;/style&gt;\n&quot;)</span>
+<span class="fc" id="L73">			.append(&quot;&lt;/head&gt;\n&lt;body class=\&quot;jopenapicmp-page\&quot;&gt;\n&lt;div class=\&quot;jopenapicmp\&quot;&gt;&lt;div class=\&quot;wrap\&quot;&gt;\n&quot;);</span>
+<span class="fc" id="L74">		header();</span>
+<span class="fc" id="L75">		summary();</span>
+<span class="fc" id="L76">		toolbar();</span>
+<span class="fc" id="L77">		index();</span>
+<span class="fc" id="L78">		sb.append(&quot;&lt;main class=\&quot;classes\&quot; id=\&quot;jopenapicmp-classes\&quot;&gt;\n&quot;);</span>
+<span class="fc" id="L79">		report.getCards().forEach(this::card);</span>
+<span class="fc" id="L80">		sb.append(&quot;&lt;/main&gt;\n&quot;);</span>
+<span class="fc" id="L81">		footer();</span>
+<span class="fc" id="L82">		sb.append(&quot;&lt;/div&gt;&lt;/div&gt;\n&lt;script&gt;\n&quot;).append(resource(&quot;report.js&quot;)).append(&quot;&lt;/script&gt;\n&lt;/body&gt;\n&lt;/html&gt;\n&quot;);</span>
+<span class="fc" id="L83">		return sb.toString();</span>
+	}
+
+	private void assignIds() {
+<span class="fc bfc" id="L87" title="All 2 branches covered.">		for (Card card : report.getCards()) {</span>
+<span class="fc" id="L88">			String cardId = uniqueId(card.getTitle());</span>
+<span class="fc" id="L89">			ids.put(card, cardId);</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">			card.rows().forEach(row -&gt; ids.put(row, uniqueId(cardId + &quot;-&quot; + (row.getMember().equals(card.getTitle()) ? row.getNoun() : row.getMember()))));</span>
+<span class="fc" id="L91">		}</span>
+<span class="fc" id="L92">	}</span>
+
+	private String uniqueId(String text) {
+<span class="fc" id="L95">		String base = text.replaceAll(&quot;[^A-Za-z0-9_.]+&quot;, &quot;-&quot;).replaceAll(&quot;^-|-$&quot;, &quot;&quot;);</span>
+<span class="pc bpc" id="L96" title="2 of 4 branches missed.">		if (base.isEmpty() || base.startsWith(&quot;jopenapicmp-&quot;)) {</span>
+<span class="nc" id="L97">			base = &quot;c-&quot; + base;</span>
+		}
+<span class="fc" id="L99">		String id = base;</span>
+<span class="pc bpc" id="L100" title="1 of 2 branches missed.">		for (int i = 2; !usedIds.add(id); i++) {</span>
+<span class="nc" id="L101">			id = base + &quot;-&quot; + i;</span>
+		}
+<span class="fc" id="L103">		return id;</span>
+	}
+
+	private void header() {
+<span class="fc" id="L107">		sb.append(&quot;&lt;header class=\&quot;head\&quot;&gt;\n&lt;div class=\&quot;headbar\&quot;&gt;&lt;span class=\&quot;eyebrow\&quot;&gt;jopenapicmp report&lt;/span&gt;&quot;)</span>
+<span class="fc" id="L108">			.append(&quot;&lt;button class=\&quot;btn theme\&quot; id=\&quot;jopenapicmp-theme\&quot; type=\&quot;button\&quot; hidden title=\&quot;Switch between the light and the dark theme\&quot;&gt;&quot;)</span>
+<span class="fc" id="L109">			.append(&quot;&lt;span class=\&quot;ico\&quot; aria-hidden=\&quot;true\&quot;&gt;&amp;#9790;&lt;/span&gt; &lt;span class=\&quot;label\&quot;&gt;Dark theme&lt;/span&gt;&lt;/button&gt;&lt;/div&gt;\n&quot;)</span>
+<span class="fc" id="L110">			.append(&quot;&lt;h1 class=\&quot;title\&quot;&gt;&quot;).append(TITLE).append(&quot;&lt;/h1&gt;\n&quot;)</span>
+<span class="fc" id="L111">			.append(&quot;&lt;div class=\&quot;compare\&quot;&gt;&lt;code&gt;&quot;).append(escape(oldName)).append(&quot;&lt;/code&gt;&lt;span aria-hidden=\&quot;true\&quot;&gt;→&lt;/span&gt;&lt;code&gt;&quot;)</span>
+<span class="fc" id="L112">			.append(escape(newName)).append(&quot;&lt;/code&gt;&lt;/div&gt;\n&lt;div class=\&quot;settings\&quot;&gt;&quot;);</span>
+<span class="fc" id="L113">		setting(&quot;Created&quot;, created.format(DateTimeFormatter.ofPattern(&quot;yyyy-MM-dd HH:mm xx&quot;, Locale.ROOT)));</span>
+<span class="fc" id="L114">		setting(report.getSpecification(), change(report.getOldSpecificationVersion(), report.getNewSpecificationVersion()));</span>
+<span class="fc" id="L115">		setting(&quot;API version&quot;, change(report.getOldApiVersion(), report.getNewApiVersion()));</span>
+<span class="fc" id="L116">		sb.append(&quot;&lt;/div&gt;\n&lt;/header&gt;\n\n&quot;);</span>
+<span class="fc" id="L117">	}</span>
+
+	private void setting(String name, String value) {
+<span class="fc" id="L120">		sb.append(&quot;&lt;span&gt;&quot;).append(escape(name)).append(&quot;: &lt;b&gt;&quot;).append(escape(value)).append(&quot;&lt;/b&gt;&lt;/span&gt;&quot;);</span>
+<span class="fc" id="L121">	}</span>
+
+	private static String change(String oldValue, String newValue) {
+<span class="fc bfc" id="L124" title="All 2 branches covered.">		String oldText = oldValue == null ? &quot;n.a.&quot; : oldValue;</span>
+<span class="fc bfc" id="L125" title="All 2 branches covered.">		String newText = newValue == null ? &quot;n.a.&quot; : newValue;</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">		return oldText.equals(newText) ? newText : oldText + &quot; → &quot; + newText;</span>
+	}
+
+	private void summary() {
+		String level;
+		String style;
+		String text;
+<span class="pc bpc" id="L133" title="2 of 4 branches missed.">		switch (report.getSemverLevel()) {</span>
+			case MAJOR:
+<span class="fc" id="L135">				level = &quot;major&quot;;</span>
+<span class="fc" id="L136">				style = &quot;major&quot;;</span>
+<span class="fc" id="L137">				text = &quot;Backward incompatible changes. Increase the major version.&quot;;</span>
+<span class="fc" id="L138">				break;</span>
+			case MINOR:
+<span class="fc" id="L140">				level = &quot;minor&quot;;</span>
+<span class="fc" id="L141">				style = &quot;minor&quot;;</span>
+<span class="fc" id="L142">				text = &quot;No backward incompatible changes found. Increase the minor version.&quot;;</span>
+<span class="fc" id="L143">				break;</span>
+			case PATCH:
+<span class="nc" id="L145">				level = &quot;patch&quot;;</span>
+<span class="nc" id="L146">				style = &quot;patch&quot;;</span>
+<span class="nc" id="L147">				text = &quot;No incompatible changes and no new elements found. Increase the patch version.&quot;;</span>
+<span class="nc" id="L148">				break;</span>
+			default:
+<span class="nc" id="L150">				level = &quot;none&quot;;</span>
+<span class="nc" id="L151">				style = &quot;patch&quot;;</span>
+<span class="nc" id="L152">				text = &quot;No changes.&quot;;</span>
+		}
+<span class="pc bpc" id="L154" title="2 of 4 branches missed.">		if (report.getSemverLevel() != HtmlReport.SemverLevel.NONE &amp;&amp; report.count(Severity.NOT_RATED) &gt; 0) {</span>
+<span class="fc" id="L155">			text += &quot; Changes that are not rated are not considered.&quot;;</span>
+		}
+<span class="fc" id="L157">		sb.append(&quot;&lt;section class=\&quot;summary\&quot; aria-label=\&quot;Summary\&quot;&gt;\n&lt;div class=\&quot;tile verdict &quot;).append(style).append(&quot;\&quot;&gt;&lt;span class=\&quot;n\&quot;&gt;Semver: &quot;)</span>
+<span class="fc" id="L158">			.append(level).append(&quot;&lt;/span&gt;&lt;span class=\&quot;l\&quot;&gt;&quot;).append(text).append(&quot;&lt;/span&gt;&lt;/div&gt;\n&quot;);</span>
+<span class="fc" id="L159">		tile(&quot;bin&quot;, Severity.BACKWARD_INCOMPATIBLE, &quot;Backward incompatible&quot;);</span>
+<span class="fc" id="L160">		tile(&quot;src&quot;, Severity.FORWARD_INCOMPATIBLE, &quot;Forward incompatible&quot;);</span>
+<span class="fc" id="L161">		tile(&quot;ok&quot;, Severity.COMPATIBLE, &quot;Compatible changes&quot;);</span>
+<span class="fc" id="L162">		tile(&quot;info&quot;, Severity.NOT_RATED, &quot;Not rated&quot;);</span>
+<span class="fc" id="L163">		sb.append(&quot;&lt;/section&gt;\n\n&quot;);</span>
+<span class="fc" id="L164">	}</span>
+
+	private void tile(String style, Severity severity, String label) {
+<span class="fc" id="L167">		String content = &quot;&lt;span class=\&quot;n\&quot;&gt;&quot; + report.count(severity) + &quot;&lt;/span&gt;&lt;span class=\&quot;l\&quot;&gt;&quot; + label + &quot;&lt;/span&gt;&quot;;</span>
+<span class="pc bpc" id="L168" title="1 of 4 branches missed.">		String first = report.rows().filter(r -&gt; !r.isComponent() &amp;&amp; r.getSeverity() == severity).findFirst().map(ids::get).orElse(null);</span>
+<span class="fc bfc" id="L169" title="All 2 branches covered.">		if (first == null) {</span>
+<span class="fc" id="L170">			sb.append(&quot;&lt;div class=\&quot;tile &quot;).append(style).append(&quot;\&quot;&gt;&quot;).append(content).append(&quot;&lt;/div&gt;\n&quot;);</span>
+		} else {
+<span class="fc" id="L172">			sb.append(&quot;&lt;a class=\&quot;tile &quot;).append(style).append(&quot;\&quot; href=\&quot;#&quot;).append(first).append(&quot;\&quot;&gt;&quot;).append(content).append(&quot;&lt;/a&gt;\n&quot;);</span>
+		}
+<span class="fc" id="L174">	}</span>
+
+	private void toolbar() {
+<span class="fc" id="L177">		sb.append(&quot;&lt;div class=\&quot;toolbar\&quot; id=\&quot;jopenapicmp-toolbar\&quot; hidden&gt;\n&quot;)</span>
+<span class="fc" id="L178">			.append(&quot;\t&lt;input id=\&quot;jopenapicmp-q\&quot; class=\&quot;search\&quot; type=\&quot;search\&quot; placeholder=\&quot;Search path, schema, property or change&amp;#8230;\&quot; aria-label=\&quot;Search\&quot;&gt;\n&quot;)</span>
+<span class="fc" id="L179">			.append(&quot;\t&lt;div class=\&quot;seg\&quot; role=\&quot;group\&quot; aria-label=\&quot;Filter changes\&quot;&gt;\n&quot;)</span>
+<span class="fc" id="L180">			.append(&quot;\t\t&lt;button type=\&quot;button\&quot; data-f=\&quot;all\&quot; aria-pressed=\&quot;true\&quot;&gt;All&lt;/button&gt;\n&quot;)</span>
+<span class="fc" id="L181">			.append(&quot;\t\t&lt;button type=\&quot;button\&quot; data-f=\&quot;breaking\&quot; aria-pressed=\&quot;false\&quot;&gt;Breaking&lt;/button&gt;\n&quot;)</span>
+<span class="fc" id="L182">			.append(&quot;\t\t&lt;button type=\&quot;button\&quot; data-f=\&quot;NEW\&quot; aria-pressed=\&quot;false\&quot;&gt;New&lt;/button&gt;\n&quot;)</span>
+<span class="fc" id="L183">			.append(&quot;\t\t&lt;button type=\&quot;button\&quot; data-f=\&quot;REMOVED\&quot; aria-pressed=\&quot;false\&quot;&gt;Removed&lt;/button&gt;\n&quot;)</span>
+<span class="fc" id="L184">			.append(&quot;\t\t&lt;button type=\&quot;button\&quot; data-f=\&quot;MODIFIED\&quot; aria-pressed=\&quot;false\&quot;&gt;Modified&lt;/button&gt;\n\t&lt;/div&gt;\n&quot;)</span>
+<span class="fc" id="L185">			.append(&quot;\t&lt;button class=\&quot;btn\&quot; id=\&quot;jopenapicmp-expandAll\&quot; type=\&quot;button\&quot;&gt;Expand all&lt;/button&gt;\n&quot;)</span>
+<span class="fc" id="L186">			.append(&quot;\t&lt;button class=\&quot;btn\&quot; id=\&quot;jopenapicmp-collapseAll\&quot; type=\&quot;button\&quot;&gt;Collapse all&lt;/button&gt;\n&quot;)</span>
+<span class="fc" id="L187">			.append(&quot;\t&lt;span class=\&quot;result\&quot; id=\&quot;jopenapicmp-result\&quot;&gt;&lt;/span&gt;\n&lt;/div&gt;\n&quot;)</span>
+<span class="fc" id="L188">			.append(&quot;&lt;div class=\&quot;legend\&quot;&gt;\n&quot;)</span>
+<span class="fc" id="L189">			.append(&quot;\t&quot;).append(badge(Severity.BACKWARD_INCOMPATIBLE, &quot;Backward&quot;)).append(&quot; breaks existing clients or consumers\n&quot;)</span>
+<span class="fc" id="L190">			.append(&quot;\t&quot;).append(badge(Severity.FORWARD_INCOMPATIBLE, &quot;Forward&quot;)).append(&quot; breaks new clients or producers working with the old version\n&quot;)</span>
+<span class="fc" id="L191">			.append(&quot;\t&quot;).append(badge(Severity.COMPATIBLE, &quot;Compatible&quot;)).append(&quot; no incompatibility detected\n&quot;)</span>
+<span class="fc" id="L192">			.append(&quot;\t&quot;).append(badge(Severity.NOT_RATED, &quot;Not rated&quot;)).append(&quot; no rule for this change\n&quot;)</span>
+<span class="fc" id="L193">			.append(&quot;\t&quot;).append(badge(Severity.NOT_USED, &quot;Not used&quot;)).append(&quot; component that is not used by the specification\n&lt;/div&gt;\n&quot;);</span>
+<span class="fc" id="L194">	}</span>
+
+	private void index() {
+<span class="fc" id="L197">		sb.append(&quot;&lt;details class=\&quot;index\&quot; id=\&quot;jopenapicmp-toc\&quot; open&gt;\n&lt;summary&gt;All changed sections (&quot;).append(report.getCards().size())</span>
+<span class="fc" id="L198">			.append(&quot;)&lt;/summary&gt;\n&lt;nav class=\&quot;idx\&quot; aria-label=\&quot;Section index\&quot;&gt;\n&quot;);</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">		for (Card card : report.getCards()) {</span>
+<span class="fc" id="L200">			String title = escape(card.getTitle());</span>
+<span class="fc" id="L201">			sb.append(&quot;&lt;a href=\&quot;#&quot;).append(ids.get(card)).append(&quot;\&quot; title=\&quot;&quot;).append(title).append(&quot;\&quot;&gt;&lt;span class=\&quot;dot &quot;).append(dot(card))</span>
+<span class="fc" id="L202">				.append(&quot;\&quot;&gt;&lt;/span&gt;&lt;span&gt;&quot;).append(title).append(&quot;&lt;/span&gt;&lt;/a&gt;\n&quot;);</span>
+<span class="fc" id="L203">		}</span>
+<span class="fc" id="L204">		sb.append(&quot;&lt;/nav&gt;\n&lt;/details&gt;\n&quot;);</span>
+<span class="fc" id="L205">	}</span>
+
+	private static String dot(Card card) {
+<span class="pc bpc" id="L208" title="1 of 3 branches missed.">		switch (card.getSeverity()) {</span>
+			case BACKWARD_INCOMPATIBLE:
+<span class="fc" id="L210">				return &quot;bin&quot;;</span>
+			case FORWARD_INCOMPATIBLE:
+<span class="nc" id="L212">				return &quot;src&quot;;</span>
+			default:
+<span class="fc bfc" id="L214" title="All 2 branches covered.">				return card.getStatus() == Status.NEW ? &quot;new&quot; : &quot;&quot;;</span>
+		}
+	}
+
+	private void card(Card card) {
+<span class="fc" id="L219">		sb.append(&quot;&lt;details class=\&quot;cls\&quot; id=\&quot;&quot;).append(ids.get(card)).append(&quot;\&quot; data-q=\&quot;&quot;).append(query(card.getTitle())).append(&quot;\&quot;&gt;\n&lt;summary&gt;&quot;)</span>
+<span class="fc" id="L220">			.append(CHEVRON).append(severityBadge(card.getSeverity()))</span>
+<span class="fc" id="L221">			.append(&quot;&lt;span class=\&quot;badge kind &quot;).append(lower(card.getStatus())).append(&quot;\&quot;&gt;&quot;).append(lower(card.getStatus()))</span>
+<span class="fc" id="L222">			.append(&quot; &lt;span class=\&quot;ctype\&quot;&gt;&quot;).append(escape(card.getKind())).append(&quot;&lt;/span&gt;&lt;/span&gt;&quot;)</span>
+<span class="fc" id="L223">			.append(&quot;&lt;span class=\&quot;cname\&quot;&gt;&lt;span class=\&quot;pkg\&quot;&gt;&quot;).append(escape(card.getPrefix())).append(&quot;&lt;/span&gt;&quot;).append(escape(card.getName())).append(&quot;&lt;/span&gt;&quot;)</span>
+<span class="fc" id="L224">			.append(&quot;&lt;span class=\&quot;counts\&quot;&gt;&quot;);</span>
+<span class="fc" id="L225">		countBadge(card, Severity.BACKWARD_INCOMPATIBLE, &quot;backward&quot;);</span>
+<span class="fc" id="L226">		countBadge(card, Severity.FORWARD_INCOMPATIBLE, &quot;forward&quot;);</span>
+<span class="fc" id="L227">		count(card, Status.NEW, &quot;new&quot;);</span>
+<span class="fc" id="L228">		count(card, Status.MODIFIED, &quot;changed&quot;);</span>
+<span class="fc" id="L229">		count(card, Status.REMOVED, &quot;removed&quot;);</span>
+<span class="fc" id="L230">		sb.append(&quot;&lt;/span&gt;&lt;/summary&gt;\n&quot;);</span>
+<span class="fc bfc" id="L231" title="All 2 branches covered.">		for (Group group : card.getGroups()) {</span>
+<span class="fc" id="L232">			sb.append(&quot;&lt;section class=\&quot;group\&quot;&gt;&lt;h3 class=\&quot;ghead\&quot;&gt;&quot;).append(escape(group.getTitle())).append(&quot;&lt;span class=\&quot;gcount\&quot;&gt;&quot;)</span>
+<span class="fc" id="L233">				.append(group.getRows().size()).append(&quot;&lt;/span&gt;&lt;/h3&gt;\n&quot;);</span>
+<span class="fc" id="L234">			group.getRows().forEach(row -&gt; row(card, row));</span>
+<span class="fc" id="L235">			sb.append(&quot;&lt;/section&gt;\n&quot;);</span>
+<span class="fc" id="L236">		}</span>
+<span class="fc" id="L237">		sb.append(&quot;&lt;/details&gt;\n&quot;);</span>
+<span class="fc" id="L238">	}</span>
+
+	private void countBadge(Card card, Severity severity, String label) {
+<span class="fc bfc" id="L241" title="All 2 branches covered.">		if (card.count(severity) &gt; 0) {</span>
+<span class="fc" id="L242">			sb.append(badge(severity, card.count(severity) + &quot; &quot; + label));</span>
+		}
+<span class="fc" id="L244">	}</span>
+
+	private void count(Card card, Status status, String label) {
+<span class="fc bfc" id="L247" title="All 2 branches covered.">		if (card.count(status) &gt; 0) {</span>
+<span class="fc" id="L248">			sb.append(&quot;&lt;span&gt;&quot;).append(card.count(status)).append(&quot; &quot;).append(label).append(&quot;&lt;/span&gt;&quot;);</span>
+		}
+<span class="fc" id="L250">	}</span>
+
+	private void row(Card card, Row row) {
+<span class="fc" id="L253">		String id = ids.get(row);</span>
+<span class="fc" id="L254">		String tags = Stream.concat(Stream.of(row), row.getUsages().stream().map(Usage::getRow))</span>
+<span class="fc" id="L255">			.flatMap(r -&gt; r.getChanges().stream()).map(ApiCompatibilityChange::name).distinct().collect(Collectors.joining(&quot; &quot;));</span>
+<span class="fc bfc" id="L256" title="All 2 branches covered.">		String verb = row.getStatus() == Status.MODIFIED ? &quot;changed&quot; : lower(row.getStatus());</span>
+<span class="fc" id="L257">		sb.append(&quot;&lt;article class=\&quot;change &quot;).append(style(row.getSeverity())).append(&quot;\&quot; id=\&quot;&quot;).append(id)</span>
+<span class="fc" id="L258">			.append(&quot;\&quot; data-status=\&quot;&quot;).append(row.getStatus()).append(&quot;\&quot; data-sev=\&quot;&quot;).append(style(row.getSeverity()))</span>
+<span class="fc bfc" id="L259" title="All 2 branches covered.">			.append(row.isComponent() ? &quot;\&quot; data-component=\&quot;true&quot; : &quot;&quot;)</span>
+<span class="fc" id="L260">			.append(&quot;\&quot; data-q=\&quot;&quot;).append(query(card.getTitle() + &quot; &quot; + row.getMember() + &quot; &quot; + row.getNoun() + &quot; &quot; + tags)).append(&quot;\&quot;&gt;\n&lt;div class=\&quot;crow\&quot;&gt;&quot;)</span>
+<span class="fc" id="L261">			.append(severityBadge(row.getSeverity()))</span>
+<span class="fc" id="L262">			.append(&quot;&lt;span class=\&quot;badge kind &quot;).append(lower(row.getStatus())).append(&quot;\&quot;&gt;&quot;).append(verb).append(&quot; &quot;).append(escape(row.getNoun())).append(&quot;&lt;/span&gt;&quot;)</span>
+<span class="fc" id="L263">			.append(&quot;&lt;span class=\&quot;member\&quot;&gt;&quot;).append(escape(row.getMember())).append(&quot;&lt;/span&gt;&quot;);</span>
+<span class="fc" id="L264">		row.getChanges().forEach(change -&gt; sb.append(&quot;&lt;span class=\&quot;tag\&quot;&gt;&quot;).append(change.name()).append(&quot;&lt;/span&gt;&quot;));</span>
+<span class="fc" id="L265">		sb.append(&quot;&lt;span class=\&quot;where\&quot;&gt;&lt;a href=\&quot;#&quot;).append(id).append(&quot;\&quot; aria-label=\&quot;Link to this change\&quot;&gt;#&lt;/a&gt;&lt;/span&gt;&lt;/div&gt;\n&quot;)</span>
+<span class="fc" id="L266">			.append(&quot;&lt;div class=\&quot;diff\&quot;&gt;&lt;pre&gt;&quot;);</span>
+<span class="pc bpc" id="L267" title="1 of 4 branches missed.">		if (row.getOldLines().size() == 1 &amp;&amp; row.getNewLines().size() == 1) {</span>
+<span class="fc" id="L268">			valueDiff(row.getOldLines().get(0), row.getNewLines().get(0));</span>
+		} else {
+<span class="fc" id="L270">			lines(row.getOldLines(), &quot;minus&quot;, &quot;−&quot;);</span>
+<span class="fc" id="L271">			lines(row.getNewLines(), &quot;plus&quot;, &quot;+&quot;);</span>
+		}
+<span class="fc" id="L273">		sb.append(&quot;&lt;/pre&gt;&lt;/div&gt;\n&quot;);</span>
+<span class="fc" id="L274">		usages(row);</span>
+<span class="fc" id="L275">		sb.append(&quot;&lt;/article&gt;\n&quot;);</span>
+<span class="fc" id="L276">	}</span>
+
+	private void usages(Row row) {
+<span class="fc bfc" id="L279" title="All 2 branches covered.">		if (row.getUsages().isEmpty()) {</span>
+<span class="fc" id="L280">			return;</span>
+		}
+<span class="fc" id="L282">		sb.append(&quot;&lt;ul class=\&quot;usages\&quot; aria-label=\&quot;Rating where the component is used\&quot;&gt;\n&quot;);</span>
+<span class="fc" id="L283">		row.getUsages().stream().limit(MAX_USAGES).forEach(usage -&gt; {</span>
+<span class="fc" id="L284">			sb.append(&quot;&lt;li&gt;&lt;a href=\&quot;#&quot;).append(ids.get(usage.getRow())).append(&quot;\&quot;&gt;&quot;).append(escape(usage.getTitle() + &quot;: &quot; + usage.getPlace())).append(&quot;&lt;/a&gt;&quot;)</span>
+<span class="fc" id="L285">				.append(severityBadge(usage.getRow().getSeverity()));</span>
+<span class="fc" id="L286">			usage.getRow().getChanges().forEach(change -&gt; sb.append(&quot;&lt;span class=\&quot;tag\&quot;&gt;&quot;).append(change.name()).append(&quot;&lt;/span&gt;&quot;));</span>
+<span class="fc" id="L287">			sb.append(&quot;&lt;/li&gt;\n&quot;);</span>
+<span class="fc" id="L288">		});</span>
+<span class="pc bpc" id="L289" title="1 of 2 branches missed.">		if (row.getUsages().size() &gt; MAX_USAGES) {</span>
+<span class="nc" id="L290">			sb.append(&quot;&lt;li&gt;and &quot;).append(row.getUsages().size() - MAX_USAGES).append(&quot; more&lt;/li&gt;\n&quot;);</span>
+		}
+<span class="fc" id="L292">		sb.append(&quot;&lt;/ul&gt;\n&quot;);</span>
+<span class="fc" id="L293">	}</span>
+
+	private void lines(List&lt;String&gt; lines, String style, String sign) {
+<span class="fc" id="L296">		lines.forEach(line -&gt; line(style, sign, escape(line)));</span>
+<span class="fc" id="L297">	}</span>
+
+	private void line(String style, String sign, String html) {
+<span class="fc" id="L300">		sb.append(&quot;&lt;span class=\&quot;ln &quot;).append(style).append(&quot;\&quot;&gt;&lt;span class=\&quot;sig\&quot;&gt;&quot;).append(sign).append(&quot;&lt;/span&gt;&quot;).append(html).append(&quot;&lt;/span&gt;&quot;);</span>
+<span class="fc" id="L301">	}</span>
+
+	/** Marks the words that differ between the two lines. */
+	private void valueDiff(String oldLine, String newLine) {
+<span class="fc" id="L305">		String[] oldWords = oldLine.split(&quot;(?&lt;=\\s)|(?=\\s)&quot;);</span>
+<span class="fc" id="L306">		String[] newWords = newLine.split(&quot;(?&lt;=\\s)|(?=\\s)&quot;);</span>
+<span class="fc" id="L307">		int max = Math.min(oldWords.length, newWords.length);</span>
+<span class="fc" id="L308">		int start = 0;</span>
+<span class="pc bpc" id="L309" title="1 of 4 branches missed.">		while (start &lt; max &amp;&amp; oldWords[start].equals(newWords[start])) {</span>
+<span class="fc" id="L310">			start++;</span>
+		}
+<span class="fc" id="L312">		int end = 0;</span>
+<span class="pc bpc" id="L313" title="1 of 4 branches missed.">		while (end &lt; max - start &amp;&amp; oldWords[oldWords.length - 1 - end].equals(newWords[newWords.length - 1 - end])) {</span>
+<span class="fc" id="L314">			end++;</span>
+		}
+<span class="fc" id="L316">		line(&quot;minus&quot;, &quot;−&quot;, mark(oldWords, start, end, &quot;del&quot;));</span>
+<span class="fc" id="L317">		line(&quot;plus&quot;, &quot;+&quot;, mark(newWords, start, end, &quot;ins&quot;));</span>
+<span class="fc" id="L318">	}</span>
+
+	private static String mark(String[] words, int start, int end, String element) {
+<span class="fc" id="L321">		String changed = join(words, start, words.length - end);</span>
+<span class="pc bpc" id="L322" title="1 of 2 branches missed.">		return join(words, 0, start) + (changed.isEmpty() ? &quot;&quot; : &quot;&lt;&quot; + element + &quot;&gt;&quot; + changed + &quot;&lt;/&quot; + element + &quot;&gt;&quot;) + join(words, words.length - end, words.length);</span>
+	}
+
+	private static String join(String[] words, int from, int to) {
+<span class="fc" id="L326">		StringBuilder joined = new StringBuilder();</span>
+<span class="fc bfc" id="L327" title="All 2 branches covered.">		for (int i = from; i &lt; to; i++) {</span>
+<span class="fc" id="L328">			joined.append(words[i]);</span>
+		}
+<span class="fc" id="L330">		return escape(joined.toString());</span>
+	}
+
+	private void footer() {
+<span class="fc bfc" id="L334" title="All 2 branches covered.">		long added = report.getCards().stream().filter(c -&gt; c.getStatus() == Status.NEW).count();</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">		long removed = report.getCards().stream().filter(c -&gt; c.getStatus() == Status.REMOVED).count();</span>
+<span class="fc" id="L336">		long modified = report.getCards().size() - added - removed;</span>
+<span class="fc" id="L337">		sb.append(&quot;&lt;div class=\&quot;empty\&quot; id=\&quot;jopenapicmp-empty\&quot; hidden&gt;No changes match this filter.&lt;/div&gt;\n&lt;p class=\&quot;foot\&quot;&gt;&quot;)</span>
+<span class="fc" id="L338">			.append(report.getCards().size()).append(&quot; changed sections: &quot;).append(added).append(&quot; new, &quot;).append(modified).append(&quot; modified, &quot;)</span>
+<span class="fc" id="L339">			.append(removed).append(&quot; removed. Changes without a rule name are not covered by a compatibility rule. Components show the most severe rating of the places where they are used and are only counted there.&lt;/p&gt;\n\n&quot;);</span>
+<span class="fc" id="L340">	}</span>
+
+	private static String severityBadge(Severity severity) {
+<span class="fc bfc" id="L343" title="All 5 branches covered.">		switch (severity) {</span>
+			case BACKWARD_INCOMPATIBLE:
+<span class="fc" id="L345">				return badge(severity, &quot;Backward incompatible&quot;);</span>
+			case FORWARD_INCOMPATIBLE:
+<span class="fc" id="L347">				return badge(severity, &quot;Forward incompatible&quot;);</span>
+			case NOT_RATED:
+<span class="fc" id="L349">				return badge(severity, &quot;Not rated&quot;);</span>
+			case NOT_USED:
+<span class="fc" id="L351">				return badge(severity, &quot;Not used&quot;);</span>
+			default:
+<span class="fc" id="L353">				return &quot;&quot;;</span>
+		}
+	}
+
+	private static String badge(Severity severity, String text) {
+<span class="fc" id="L358">		String icon = &quot;&quot;;</span>
+<span class="fc bfc" id="L359" title="All 4 branches covered.">		switch (severity) {</span>
+			case BACKWARD_INCOMPATIBLE:
+<span class="fc" id="L361">				icon = &quot;✖&quot;;</span>
+<span class="fc" id="L362">				break;</span>
+			case FORWARD_INCOMPATIBLE:
+<span class="fc" id="L364">				icon = &quot;⚠&quot;;</span>
+<span class="fc" id="L365">				break;</span>
+			case COMPATIBLE:
+<span class="fc" id="L367">				icon = &quot;✓&quot;;</span>
+<span class="fc" id="L368">				break;</span>
+			default:
+		}
+<span class="fc bfc" id="L371" title="All 2 branches covered.">		String iconHtml = icon.isEmpty() ? &quot;&quot; : &quot;&lt;span class=\&quot;ico\&quot;&gt;&quot; + icon + &quot;&lt;/span&gt;&quot;;</span>
+<span class="fc bfc" id="L372" title="All 4 branches covered.">		String style = severity == Severity.NOT_RATED || severity == Severity.NOT_USED ? &quot;kind&quot; : style(severity);</span>
+<span class="fc" id="L373">		return &quot;&lt;span class=\&quot;badge &quot; + style + &quot;\&quot;&gt;&quot; + iconHtml + text + &quot;&lt;/span&gt;&quot;;</span>
+	}
+
+	private static String style(Severity severity) {
+<span class="fc bfc" id="L377" title="All 4 branches covered.">		switch (severity) {</span>
+			case BACKWARD_INCOMPATIBLE:
+<span class="fc" id="L379">				return &quot;bin&quot;;</span>
+			case FORWARD_INCOMPATIBLE:
+<span class="fc" id="L381">				return &quot;src&quot;;</span>
+			case COMPATIBLE:
+<span class="fc" id="L383">				return &quot;ok&quot;;</span>
+			default:
+<span class="fc" id="L385">				return &quot;none&quot;;</span>
+		}
+	}
+
+	private static String lower(Status status) {
+<span class="fc" id="L390">		return status.name().toLowerCase(Locale.ROOT);</span>
+	}
+
+	private static String query(String text) {
+<span class="fc" id="L394">		return escape(text.trim().toLowerCase(Locale.ROOT));</span>
+	}
+
+	static String escape(String text) {
+<span class="fc" id="L398">		return Objects.toString(text, &quot;&quot;).replace(&quot;&amp;&quot;, &quot;&amp;amp;&quot;).replace(&quot;&lt;&quot;, &quot;&amp;lt;&quot;).replace(&quot;&gt;&quot;, &quot;&amp;gt;&quot;)</span>
+<span class="fc" id="L399">			.replace(&quot;\&quot;&quot;, &quot;&amp;quot;&quot;).replace(&quot;'&quot;, &quot;&amp;#39;&quot;);</span>
+	}
+
+	private static String resource(String name) {
+<span class="fc" id="L403">		try (InputStream in = HtmlReportRenderer.class.getResourceAsStream(&quot;/jopenapicmp/html/&quot; + name)) {</span>
+<span class="pc bpc" id="L404" title="1 of 2 branches missed.">			if (in == null) {</span>
+<span class="nc" id="L405">				throw new JAsyncApiCmpTechnicalException(&quot;Missing resource: &quot; + name);</span>
+			}
+<span class="fc" id="L407">			return new String(in.readAllBytes(), StandardCharsets.UTF_8);</span>
+<span class="nc" id="L408">		} catch (IOException e) {</span>
+<span class="nc" id="L409">			throw new JAsyncApiCmpTechnicalException(&quot;Failed to read resource: &quot; + name, e);</span>
+		}
+	}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

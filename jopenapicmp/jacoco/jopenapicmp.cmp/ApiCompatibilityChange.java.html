@@ -1,43 +1,87 @@
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApiCompatibilityChange.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">io.github.siom79.jopenapicmp:jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.cmp</a> &gt; <span class="el_source">ApiCompatibilityChange.java</span></div><h1>ApiCompatibilityChange.java</h1><pre class="source lang-java linenums">package jopenapicmp.cmp;
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApiCompatibilityChange.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.cmp</a> &gt; <span class="el_source">ApiCompatibilityChange.java</span></div><h1>ApiCompatibilityChange.java</h1><pre class="source lang-java linenums">package jopenapicmp.cmp;
 
 /**
  * BACKWARD compatibility means that consumers using the new schema can read data produced with the last schema.
  * FORWARD compatibility means that data produced with a new schema can be read by consumers using the last schema,
  * even though they may not be able to use the full capabilities of the new schema.
  * FULL compatibility means schemas are both backward and forward compatible.
+ * For OpenAPI specifications BACKWARD compatibility means that existing clients keep working with the new version of
+ * the API, FORWARD compatibility means that clients of the new version also work with the last version. As the client
+ * writes requests but reads responses, the RESPONSE_* changes are rated the other way round than their SCHEMA_* counterparts.
  * (see also &lt;a href=&quot;https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html&quot;&gt;here&lt;/a&gt;)
  */
-<span class="fc" id="L10">public enum ApiCompatibilityChange {</span>
-<span class="fc" id="L11">	CHANNEL_ADDED(true, true),</span>
-<span class="fc" id="L12">	CHANNEL_REMOVED(false, false),</span>
-<span class="fc" id="L13">	OPERATION_OPERATION_ID_CHANGED(false, false),</span>
-<span class="fc" id="L14">	MESSAGE_MESSAGE_ID_CHANGED(false, false),</span>
-<span class="fc" id="L15">	MESSAGE_CONTENT_TYPE_CHANGED(false, false),</span>
-<span class="fc" id="L16">	MESSAGE_SCHEMA_FORMAT_CHANGED(false, false),</span>
-<span class="fc" id="L17">	SCHEMA_TYPE_CHANGED(false, false),</span>
-<span class="fc" id="L18">	SCHEMA_PROPERTY_ADDED(true, true),</span>
-<span class="fc" id="L19">	SCHEMA_PROPERTY_REMOVED(true, true),</span>
-<span class="fc" id="L20">	SCHEMA_PROPERTY_REQUIRED_ADDED(false, true),</span>
-<span class="fc" id="L21">	SCHEMA_PROPERTY_REQUIRED_REMOVED(true, false),</span>
-<span class="fc" id="L22">	SCHEMA_MIN_LENGTH_INCREASED(false, true),</span>
-<span class="fc" id="L23">	SCHEMA_MIN_LENGTH_DECREASED(true, false),</span>
-<span class="fc" id="L24">	SCHEMA_MAX_LENGTH_INCREASED(true, false),</span>
-<span class="fc" id="L25">	SCHEMA_MAX_LENGTH_DECREASED(false, true);</span>
+<span class="fc" id="L13">public enum ApiCompatibilityChange {</span>
+<span class="fc" id="L14">	CHANNEL_ADDED(true, true),</span>
+<span class="fc" id="L15">	CHANNEL_REMOVED(false, false),</span>
+<span class="fc" id="L16">	OPERATION_OPERATION_ID_CHANGED(false, false),</span>
+<span class="fc" id="L17">	MESSAGE_MESSAGE_ID_CHANGED(false, false),</span>
+<span class="fc" id="L18">	MESSAGE_CONTENT_TYPE_CHANGED(false, false),</span>
+<span class="fc" id="L19">	MESSAGE_SCHEMA_FORMAT_CHANGED(false, false),</span>
+<span class="fc" id="L20">	SCHEMA_TYPE_CHANGED(false, false),</span>
+<span class="fc" id="L21">	SCHEMA_PROPERTY_ADDED(true, true),</span>
+<span class="fc" id="L22">	SCHEMA_PROPERTY_REMOVED(true, true),</span>
+<span class="fc" id="L23">	SCHEMA_PROPERTY_REQUIRED_ADDED(false, true),</span>
+<span class="fc" id="L24">	SCHEMA_PROPERTY_REQUIRED_REMOVED(true, false),</span>
+<span class="fc" id="L25">	SCHEMA_MIN_LENGTH_INCREASED(false, true),</span>
+<span class="fc" id="L26">	SCHEMA_MIN_LENGTH_DECREASED(true, false),</span>
+<span class="fc" id="L27">	SCHEMA_MAX_LENGTH_INCREASED(true, false),</span>
+<span class="fc" id="L28">	SCHEMA_MAX_LENGTH_DECREASED(false, true),</span>
+<span class="fc" id="L29">	PATH_ADDED(true, true),</span>
+<span class="fc" id="L30">	PATH_REMOVED(false, false),</span>
+<span class="fc" id="L31">	OPERATION_ADDED(true, true),</span>
+<span class="fc" id="L32">	OPERATION_REMOVED(false, false),</span>
+<span class="fc" id="L33">	PARAMETER_ADDED(true, true),</span>
+<span class="fc" id="L34">	PARAMETER_REQUIRED_ADDED(false, true),</span>
+<span class="fc" id="L35">	PARAMETER_REMOVED(false, false),</span>
+<span class="fc" id="L36">	PARAMETER_BECAME_REQUIRED(false, true),</span>
+<span class="fc" id="L37">	PARAMETER_BECAME_OPTIONAL(true, false),</span>
+<span class="fc" id="L38">	REQUEST_BODY_ADDED(true, true),</span>
+<span class="fc" id="L39">	REQUEST_BODY_REQUIRED_ADDED(false, true),</span>
+<span class="fc" id="L40">	REQUEST_BODY_REMOVED(false, false),</span>
+<span class="fc" id="L41">	REQUEST_BODY_BECAME_REQUIRED(false, true),</span>
+<span class="fc" id="L42">	REQUEST_BODY_BECAME_OPTIONAL(true, false),</span>
+<span class="fc" id="L43">	RESPONSE_ADDED(true, true),</span>
+<span class="fc" id="L44">	RESPONSE_REMOVED(false, false),</span>
+<span class="fc" id="L45">	MEDIA_TYPE_ADDED(true, true),</span>
+<span class="fc" id="L46">	MEDIA_TYPE_REMOVED(false, true),</span>
+<span class="fc" id="L47">	RESPONSE_PROPERTY_REMOVED(false, true),</span>
+<span class="fc" id="L48">	RESPONSE_PROPERTY_REQUIRED_ADDED(true, false),</span>
+<span class="fc" id="L49">	RESPONSE_PROPERTY_REQUIRED_REMOVED(false, true),</span>
+<span class="fc" id="L50">	RESPONSE_MIN_LENGTH_INCREASED(true, false),</span>
+<span class="fc" id="L51">	RESPONSE_MIN_LENGTH_DECREASED(false, true),</span>
+<span class="fc" id="L52">	RESPONSE_MAX_LENGTH_INCREASED(false, true),</span>
+<span class="fc" id="L53">	RESPONSE_MAX_LENGTH_DECREASED(true, false),</span>
+<span class="fc" id="L54">	SCHEMA_MINIMUM_INCREASED(false, true),</span>
+<span class="fc" id="L55">	SCHEMA_MINIMUM_DECREASED(true, false),</span>
+<span class="fc" id="L56">	SCHEMA_MAXIMUM_INCREASED(true, false),</span>
+<span class="fc" id="L57">	SCHEMA_MAXIMUM_DECREASED(false, true),</span>
+<span class="fc" id="L58">	SCHEMA_ENUM_VALUE_ADDED(true, false),</span>
+<span class="fc" id="L59">	SCHEMA_ENUM_VALUE_REMOVED(false, true),</span>
+<span class="fc" id="L60">	RESPONSE_MINIMUM_INCREASED(true, false),</span>
+<span class="fc" id="L61">	RESPONSE_MINIMUM_DECREASED(false, true),</span>
+<span class="fc" id="L62">	RESPONSE_MAXIMUM_INCREASED(false, true),</span>
+<span class="fc" id="L63">	RESPONSE_MAXIMUM_DECREASED(true, false),</span>
+<span class="fc" id="L64">	RESPONSE_ENUM_VALUE_ADDED(false, true),</span>
+<span class="fc" id="L65">	RESPONSE_ENUM_VALUE_REMOVED(true, false),</span>
+<span class="fc" id="L66">	SCHEMA_TYPE_EXTENDED(true, false),</span>
+<span class="fc" id="L67">	SCHEMA_TYPE_RESTRICTED(false, true),</span>
+<span class="fc" id="L68">	RESPONSE_TYPE_EXTENDED(false, true),</span>
+<span class="fc" id="L69">	RESPONSE_TYPE_RESTRICTED(true, false);</span>
 
 	private final boolean backwardCompatible;
 	private final boolean forwardCompatible;
 
-<span class="fc" id="L30">	ApiCompatibilityChange(boolean backwardCompatible, boolean forwardCompatible) {</span>
-<span class="fc" id="L31">		this.backwardCompatible = backwardCompatible;</span>
-<span class="fc" id="L32">		this.forwardCompatible = forwardCompatible;</span>
-<span class="fc" id="L33">	}</span>
+<span class="fc" id="L74">	ApiCompatibilityChange(boolean backwardCompatible, boolean forwardCompatible) {</span>
+<span class="fc" id="L75">		this.backwardCompatible = backwardCompatible;</span>
+<span class="fc" id="L76">		this.forwardCompatible = forwardCompatible;</span>
+<span class="fc" id="L77">	}</span>
 
 	public boolean isBackwardCompatible() {
-<span class="nc" id="L36">		return backwardCompatible;</span>
+<span class="fc" id="L80">		return backwardCompatible;</span>
 	}
 
 	public boolean isForwardCompatible() {
-<span class="nc" id="L40">		return forwardCompatible;</span>
+<span class="fc" id="L84">		return forwardCompatible;</span>
 	}
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>
