@@ -50,3 +50,16 @@ jobs:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Create draft of GitHub release
+        run: |
+          awk -v version="$RELEASE_VERSION" '
+            /^[0-9]+\.[0-9]+\.[0-9]+ \(/ { found = ($1 == version); next }
+            found && !/^-+$/
+          ' src/site/markdown/ReleaseNotes.md > target/github-release-notes.md
+          gh release create "jopenapicmp-base-$RELEASE_VERSION" \
+            "target/checkout/jopenapicmp/target/jopenapicmp-$RELEASE_VERSION-jar-with-dependencies.jar" \
+            --draft --verify-tag --title "$RELEASE_VERSION" --notes-file target/github-release-notes.md
+        env:
+          RELEASE_VERSION: ${{ inputs.release-version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
