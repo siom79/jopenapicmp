@@ -269,4 +269,5 @@ This is the release procedure:
     * creates a draft of the GitHub release with the release notes and the jar file with all dependencies.
 * Login to the [Central Portal](https://central.sonatype.com/publishing/deployments), check the uploaded artifacts and publish them.
 * Publish the draft of the [GitHub release](https://github.com/siom79/jopenapicmp/releases).
-* Update maven site report with [Action](https://github.com/siom79/jopenapicmp/actions/workflows/mvn-site.yml)
+* Update maven site report with [Action](https://github.com/siom79/jopenapicmp/actions/workflows/mvn-site.yml).
+  Select the tag of the release under "Use workflow from", otherwise the site is built from `main` with the next snapshot version.
