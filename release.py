@@ -1,64 +1,69 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
+"""Prepares the *.md files for a release and commits the result.
 
-import sys, getopt
+* Replaces the version of the last release with the new one.
+* Sets the release date in ReleaseNotes.md.
+"""
+
+import argparse
+import datetime
+import re
 import subprocess
-import os
-import fileinput
+import sys
+from pathlib import Path
+
+TAG_PREFIX = "jopenapicmp-base-"
+RELEASE_NOTES = Path("src/site/markdown/ReleaseNotes.md")
 
 
-def main(argv):
-	(releaseVersion, oldVersion) = parseCli(argv)
-	replaceOldVersion(oldVersion, releaseVersion)
+def git(*args):
+	return subprocess.run(["git", *args], check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
-def parseCli(argv):
-	releaseVersion = None
-	oldVersion = None
-	try:
-		opts, args = getopt.getopt(argv, "r:o:", ["release-version=", "old-version="])
-	except getopt.GetoptError:
-		printHelp()
-		sys.exit(2)
-	for opt, arg in opts:
-		if opt == '-h':
-			printHelp()
-			sys.exit()
-		elif opt in ("-r", "--release-version"):
-			releaseVersion = arg
-		elif opt in ("-o", "--old-version"):
-			oldVersion = arg
-	if releaseVersion == None:
-		print("Missing option --release-version:")
-		printHelp()
-		sys.exit(2)
-	if oldVersion == None:
-		print("Missing option --old-version:")
-		printHelp()
-		sys.exit(2)
-	return (releaseVersion, oldVersion)
+def parse_cli():
+	parser = argparse.ArgumentParser(description="Prepares the *.md files for a release and commits the result.")
+	parser.add_argument("-r", "--release-version", required=True, help="version to release, e.g. 0.0.5")
+	parser.add_argument("-o", "--old-version", help="version of the last release (default: taken from the last tag)")
+	args = parser.parse_args()
+	if not re.fullmatch(r"\d+\.\d+\.\d+", args.release_version):
+		parser.error("the release version must have the form x.y.z")
+	return args
 
 
-def replaceOldVersion(oldVersion, releaseVersion):
-	for dirpath, dnames, fnames in os.walk("./"):
-		for f in fnames:
-			if f.endswith(".md") and not f.startswith("ReleaseNotes"):
-				filedata = None
-				with open(os.path.join(dirpath, f), 'r') as file:
-					filedata = file.read()
-				filedata = filedata.replace(oldVersion, releaseVersion)
-				with open(os.path.join(dirpath, f), 'w') as file:
-					file.write(filedata)
-				print("Replaced " + oldVersion + " with " + releaseVersion + " in file " + os.path.join(dirpath, f) + ".")
-	args = ["git", "commit", "-a", "-m", "upgraded version in *.md files to " + releaseVersion]
-	print("Commiting changes: " + ' '.join(args))
-	returncode = subprocess.call(args)
-	if returncode != 0:
-		print("Commit failed with error code " + str(returncode) + ".")
+def last_released_version():
+	return git("describe", "--tags", "--abbrev=0", "--match", TAG_PREFIX + "*")[len(TAG_PREFIX):]
 
 
-def printHelp():
-	print("release.py --release-version <release-version> --old-version <old-version>")
+def date_release_notes(release_version):
+	content = RELEASE_NOTES.read_text(encoding="utf-8")
+	heading = release_version + " (unreleased)"
+	if heading not in content.splitlines():
+		sys.exit("Missing heading '" + heading + "' in " + str(RELEASE_NOTES) + ".")
+	dated = release_version + " (" + datetime.date.today().isoformat() + ")"
+	RELEASE_NOTES.write_text(content.replace(heading, dated, 1), encoding="utf-8")
+	print("Set release date in " + str(RELEASE_NOTES) + ".")
+
+
+def replace_old_version(old_version, release_version):
+	pattern = re.compile(r"(?<![\d.])" + re.escape(old_version) + r"(?!\.?\d)")
+	for name in git("ls-files", "*.md").splitlines():
+		path = Path(name)
+		if path == RELEASE_NOTES:
+			continue
+		content = path.read_text(encoding="utf-8")
+		replaced = pattern.sub(release_version, content)
+		if replaced != content:
+			path.write_text(replaced, encoding="utf-8")
+			print("Replaced " + old_version + " with " + release_version + " in " + name + ".")
+
+
+def main():
+	args = parse_cli()
+	old_version = args.old_version or last_released_version()
+	date_release_notes(args.release_version)
+	replace_old_version(old_version, args.release_version)
+	git("commit", "-m", "upgraded version in *.md files to " + args.release_version, "--", "*.md")
 
 
 if __name__ == "__main__":
-	main(sys.argv[1:])
+	main()

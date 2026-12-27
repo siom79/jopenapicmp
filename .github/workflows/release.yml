@@ -2,6 +2,14 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      release-version:
+        description: 'Version to release, e.g. 0.0.5'
+        required: true
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
   release:
@@ -11,22 +19,34 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # release.py determines the last release from the tags
       - name: Set up Maven Central
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: 11
-          server-id: ossrh
-          server-username: OSSRH_USERNAME
-          server-password: OSSRH_TOKEN
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_TOKEN
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: GPG_PASSPHRASE
 
-      - name: Publish to Maven Central
+      - name: Configure git
         run: |
           git config user.name '${{ github.actor }}'
           git config user.email '${{ github.actor }}@users.noreply.github.com'
-          mvn -B release:prepare release:perform -Dpassword=${{ secrets.GITHUB_TOKEN }}
+
+      - name: Update versions and release notes
+        run: python3 release.py --release-version "$RELEASE_VERSION"
         env:
-          OSSRH_USERNAME: ${{ secrets.OSSRH_USERNAME }}
-          OSSRH_TOKEN: ${{ secrets.OSSRH_TOKEN }}
+          RELEASE_VERSION: ${{ inputs.release-version }}
+
+      - name: Upload to Maven Central
+        run: |
+          mvn -B release:prepare release:perform -DreleaseVersion="$RELEASE_VERSION" -Dpassword=${{ secrets.GITHUB_TOKEN }}
+        env:
+          RELEASE_VERSION: ${{ inputs.release-version }}
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
           GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}

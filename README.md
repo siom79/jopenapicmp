@@ -261,22 +261,10 @@ Pull requests are welcome, but please follow these rules:
 ## Release
 
 This is the release procedure:
-* Update ReleaseNotes.md.
-* Set the release version in maven:
-```bash
-mvn versions:set -DnewVersion=<version>-SNAPSHOT
-mvn versions:commit
-```
-* Increment version in README.md / Site-Report
-``` bash
-python3 release.py --release-version <release-version> --old-version <old-version>
-```
-* Push changes to remote repository.
-* Run release [Action](https://github.com/siom79/jopenapicmp/actions/workflows/release.yml)
-* Login to [OSSRH](https://s01.oss.sonatype.org/#stagingRepositories)
-    * Download released artifact from staging repository.
-    * Close and release staging repository if sanity checks are successful.
+* Describe the changes in `src/site/markdown/ReleaseNotes.md` below the heading `<version> (unreleased)` and push them.
+* Run the release [Action](https://github.com/siom79/jopenapicmp/actions/workflows/release.yml) with the version to release. It
+    * updates the version in the `*.md` files and sets the release date in the release notes,
+    * creates the tag and sets the next snapshot version,
+    * uploads the signed artifacts to the Central Portal.
+* Login to the [Central Portal](https://central.sonatype.com/publishing/deployments), check the uploaded artifacts and publish them.
 * Update maven site report with [Action](https://github.com/siom79/jopenapicmp/actions/workflows/mvn-site.yml)
-
-
-
