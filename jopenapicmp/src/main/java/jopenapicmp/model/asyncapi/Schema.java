@@ -1,12 +1,15 @@
 package jopenapicmp.model.asyncapi;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jopenapicmp.model.Model;
 import jopenapicmp.model.Reference;
+import jopenapicmp.parser.TypeDeserializer;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,6 +21,7 @@ import java.util.Map;
 public class Schema implements Reference, Model {
     @ListId
     private String title;
+    @JsonDeserialize(using = TypeDeserializer.class)
     private String type;
     private String description;
     private List<String> required = new ArrayList<>();
@@ -27,11 +31,13 @@ public class Schema implements Reference, Model {
     private Integer minLength;
     private Integer maxLength;
     private String format;
-    private Integer minimum;
-    private Integer maximum;
-    private Integer multipleOf;
-    private Integer exclusiveMinimum;
-    private Integer exclusiveMaximum;
+    private BigDecimal minimum;
+    private BigDecimal maximum;
+    private BigDecimal multipleOf;
+    /** a number or, until OpenAPI 3.0, a boolean */
+    private String exclusiveMinimum;
+    /** a number or, until OpenAPI 3.0, a boolean */
+    private String exclusiveMaximum;
     private String pattern;
     private SchemaPattern propertyNames;
     private Integer minProperties;

@@ -23,4 +23,8 @@ public interface OutputSink {
     void listDiffModelStart(Indent indent);
 
     void objectDiffStart(Indent indent, String key, ChangeStatus changeStatus);
+
+	default void objectDiffStart(Indent indent, String key, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+		objectDiffStart(indent, key, changeStatus);
+	}
 }

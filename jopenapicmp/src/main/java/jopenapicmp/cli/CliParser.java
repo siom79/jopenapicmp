@@ -32,8 +32,18 @@ public class CliParser {
                 }
                 config.setNewPath(pop);
             }
+            if ("--html-file".equals(arg)) {
+                if (argStack.isEmpty()) {
+                    throw new JAsyncApiCmpUserException("Missing argument for option --html-file.");
+                }
+                String pop = argStack.pop();
+                if (pop.startsWith("-")) {
+                    throw new JAsyncApiCmpUserException("Missing argument for option --html-file.");
+                }
+                config.setHtmlFile(pop);
+            }
             if ("-h".equals(arg) || "--help".equals(arg)) {
-                String message = "Usage: [-o <path> | --old <path>] [-n <path> | --new <path>]";
+                String message = "Usage: [-o <path> | --old <path>] [-n <path> | --new <path>] [--html-file <path>]";
                 throw new JAsyncApiCmpUserException(message);
             }
         }

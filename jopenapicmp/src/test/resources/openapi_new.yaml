@@ -36,6 +36,12 @@ paths:
             description: Returns pets based on ID
             summary: Find pets by ID
             operationId: getPetsById
+            parameters:
+                -   name: status
+                    in: query
+                    description: Only return pets with this status
+                    schema:
+                        $ref: '#/components/schemas/PetStatus'
             responses:
                 '200':
                     description: pet response
@@ -89,6 +95,12 @@ paths:
                         'application/xml': { }
 components:
     schemas:
+        PetStatus:
+            type: string
+            enum:
+                - available
+                - pending
+                - reserved
         Pet:
             type: object
             discriminator:
@@ -98,6 +110,8 @@ components:
                     type: string
                 petType:
                     type: string
+                status:
+                    $ref: '#/components/schemas/PetStatus'
             required:
                 - name
                 - petType

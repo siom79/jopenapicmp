@@ -10,6 +10,7 @@ import jopenapicmp.model.asyncapi.AsyncApi;
 import jopenapicmp.model.openapi.OpenApi;
 import jopenapicmp.output.OutputProcessor;
 import jopenapicmp.output.StdoutOutputSink;
+import jopenapicmp.output.html.HtmlReportRenderer;
 import jopenapicmp.parser.ApiParser;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
@@ -33,6 +34,9 @@ public class JOpenApiCmpMojo extends AbstractMojo {
 	private Version newVersion;
 	@Parameter( defaultValue = "${project.build.directory}", property = "outputDir", required = true )
 	private File outputDirectory;
+	/** Set to <code>true</code> to not write the HTML report. */
+	@Parameter(defaultValue = "false", property = "jopenapicmp.skipHtmlReport")
+	private boolean skipHtmlReport;
 
 	public void execute() throws MojoExecutionException {
 		try {
@@ -56,6 +60,12 @@ public class JOpenApiCmpMojo extends AbstractMojo {
 			Path outputPath = Paths.get(outputDirectory.getPath(), "jasyncapicmp.txt");
 			getLog().info("Writing output to " + outputPath);
 			Files.write(outputPath, stdoutOutputTracker.toString().getBytes(StandardCharsets.UTF_8));
+			if (!skipHtmlReport) {
+				Path htmlPath = Paths.get(outputDirectory.getPath(), "jopenapicmp.html");
+				getLog().info("Writing HTML report to " + htmlPath);
+				String html = HtmlReportRenderer.render(objectDiff, oldVersion.getFile().getName(), newVersion.getFile().getName());
+				Files.write(htmlPath, html.getBytes(StandardCharsets.UTF_8));
+			}
 		} catch (IOException e) {
 			throw new MojoExecutionException(e.getMessage(), e);
 		}

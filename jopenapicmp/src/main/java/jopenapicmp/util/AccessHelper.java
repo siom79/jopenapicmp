@@ -29,6 +29,14 @@ public class AccessHelper {
 					throw new IllegalArgumentException("IntegerDiff found at " + token);
 				}
 			}
+			NumberDiff numberDiff = currentObjDiff.getNumberDiffs().get(token);
+			if (numberDiff != null) {
+				if (i == parts.length - 1) {
+					return numberDiff;
+				} else {
+					throw new IllegalArgumentException("NumberDiff found at " + token);
+				}
+			}
 			MapDiff mapDiff = currentObjDiff.getMapDiffs().get(token);
 			if (mapDiff != null) {
 				if (i == parts.length - 1) {

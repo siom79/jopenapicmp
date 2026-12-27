@@ -72,6 +72,7 @@ an asyncapi specification.
 - Java API to parse OpenAPI and async API specifications
 - Comparison of two parsed API specifications
 - Differences can be printed out as simple YAML diff format
+- HTML report
 - Check for incompatibilities
 
 ### Planned features
@@ -80,7 +81,6 @@ Development of this tool is not completed, yet. Hence, there are a lot of planne
 features:
 
 - Evaluation of more changes as breaking or not-breaking
-- HTML report
 - Gradle plugin
 
 ## Online
@@ -165,7 +165,28 @@ channels: # ===
 [...]
 ```
 
-The following incompatibilities ares detected:
+### HTML report
+
+The option `--html-file` additionally writes a report as a single HTML file without external dependencies:
+
+```bash
+java -jar target/jopenapicmp-0.0.4-jar-with-dependencies.jar -o old.yaml -n new.yaml --html-file report.html
+```
+
+It contains a section for each changed operation or channel with search, filters and a light and a dark theme. Changes of
+components show the most severe rating of the places where they are used, with links to these places.
+
+The maven plugin writes the report to `target/jopenapicmp.html`. Set the parameter `skipHtmlReport` (property
+`jopenapicmp.skipHtmlReport`) to `true` to turn it off.
+
+### Incompatibilities
+
+For OpenAPI, backward compatible means that existing clients keep working with the new version. The rules `RESPONSE_*` apply
+to data that clients read, the rules `SCHEMA_*` to data that clients write and to messages of asyncapi.
+
+Changes that are not covered by one of these rules are shown as "Not rated" in the HTML report.
+
+The following incompatibilities are detected:
 
 | Incompatibility                  | Backward compatible | Forward compatible |
 |----------------------------------| ------------------- | ------------------ |
@@ -184,6 +205,47 @@ The following incompatibilities ares detected:
 | SCHEMA_MIN_LENGTH_DECREASED      |true | false |
 | SCHEMA_MAX_LENGTH_INCREASED      |true | false |
 | SCHEMA_MAX_LENGTH_DECREASED      |false|true|
+| PATH_ADDED | true | true |
+| PATH_REMOVED | false | false |
+| OPERATION_ADDED | true | true |
+| OPERATION_REMOVED | false | false |
+| PARAMETER_ADDED | true | true |
+| PARAMETER_REQUIRED_ADDED | false | true |
+| PARAMETER_REMOVED | false | false |
+| PARAMETER_BECAME_REQUIRED | false | true |
+| PARAMETER_BECAME_OPTIONAL | true | false |
+| REQUEST_BODY_ADDED | true | true |
+| REQUEST_BODY_REQUIRED_ADDED | false | true |
+| REQUEST_BODY_REMOVED | false | false |
+| REQUEST_BODY_BECAME_REQUIRED | false | true |
+| REQUEST_BODY_BECAME_OPTIONAL | true | false |
+| RESPONSE_ADDED | true | true |
+| RESPONSE_REMOVED | false | false |
+| MEDIA_TYPE_ADDED | true | true |
+| MEDIA_TYPE_REMOVED | false | true |
+| RESPONSE_PROPERTY_REMOVED | false | true |
+| RESPONSE_PROPERTY_REQUIRED_ADDED | true | false |
+| RESPONSE_PROPERTY_REQUIRED_REMOVED | false | true |
+| RESPONSE_MIN_LENGTH_INCREASED | true | false |
+| RESPONSE_MIN_LENGTH_DECREASED | false | true |
+| RESPONSE_MAX_LENGTH_INCREASED | false | true |
+| RESPONSE_MAX_LENGTH_DECREASED | true | false |
+| SCHEMA_MINIMUM_INCREASED | false | true |
+| SCHEMA_MINIMUM_DECREASED | true | false |
+| SCHEMA_MAXIMUM_INCREASED | true | false |
+| SCHEMA_MAXIMUM_DECREASED | false | true |
+| SCHEMA_ENUM_VALUE_ADDED | true | false |
+| SCHEMA_ENUM_VALUE_REMOVED | false | true |
+| RESPONSE_MINIMUM_INCREASED | true | false |
+| RESPONSE_MINIMUM_DECREASED | false | true |
+| RESPONSE_MAXIMUM_INCREASED | false | true |
+| RESPONSE_MAXIMUM_DECREASED | true | false |
+| RESPONSE_ENUM_VALUE_ADDED | false | true |
+| RESPONSE_ENUM_VALUE_REMOVED | true | false |
+| SCHEMA_TYPE_EXTENDED | true | false |
+| SCHEMA_TYPE_RESTRICTED | false | true |
+| RESPONSE_TYPE_EXTENDED | false | true |
+| RESPONSE_TYPE_RESTRICTED | true | false |
 
 ## Contributions
 

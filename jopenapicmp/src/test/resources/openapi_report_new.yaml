@@ -1,0 +1,26 @@
+openapi: 3.0.0
+info: {title: Shop, version: 2.0.0}
+servers: [{url: "https://a", description: main}, {url: "https://b"}]
+paths:
+  /new: {get: {operationId: n, responses: {'200': {description: ok}}}, post: {operationId: p}}
+  /orders:
+    get:
+      description: List some <b>orders</b> of the shop
+      deprecated: true
+      parameters:
+        - {name: limit, in: query, required: true, schema: {type: string, maxLength: 5}}
+        - {name: tenant, in: header, required: true}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Order'}}}}}
+    post:
+      requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/Order'}}}}
+      responses: {'201': {description: created}}
+    patch: {operationId: pp}
+  /same: {get: {operationId: same}}
+components:
+  schemas:
+    Order:
+      type: object
+      required: [id, total]
+      allOf: [{type: object, properties: {x: {type: string}}}]
+      properties: {id: {type: string, maxLength: 20}, total: {type: integer}, status: {type: string, enum: [A, C]}}

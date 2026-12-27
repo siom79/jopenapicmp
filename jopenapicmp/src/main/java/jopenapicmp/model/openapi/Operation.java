@@ -1,5 +1,6 @@
 package jopenapicmp.model.openapi;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jopenapicmp.model.Model;
 import lombok.Getter;
 import lombok.Setter;
@@ -24,6 +25,8 @@ public class Operation implements Model {
 	private Map<String, Response> responses = new HashMap<>();
 	private Map<String, Callback> callbacks = new HashMap<>();
 	private boolean deprecated;
-	private Map<String, List<String>> security = new HashMap<>();
+	/** The alternative security requirements, each formatted like <code>scheme: [scope1, scope2]</code>. */
+	@JsonDeserialize(contentUsing = SecurityRequirementDeserializer.class)
+	private List<String> security = new ArrayList<>();
 	private List<Server> servers = new ArrayList<>();
 }

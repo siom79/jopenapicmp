@@ -10,12 +10,12 @@ A read-to-use jar file with all dependencies can be downloaded from the Maven Ce
 
 It can also be used as a library:
 ```java
-AsyncApiParser apiParser = new AsyncApiParser();
-AsyncApi oldAsyncApi = apiParser.parse(oldFile, config.getOldPath());
-AsyncApi newAsyncApi = apiParser.parse(newFile, config.getNewPath());
+ApiParser parser = new ApiParser();
+OpenApi oldApi = (OpenApi) parser.parse(oldFile, "old.yaml");
+OpenApi newApi = (OpenApi) parser.parse(newFile, "new.yaml");
 
-AsyncApiComparator comparator = new AsyncApiComparator();
-ObjectDiff diff = comparator.compare(oldAsyncApi, newAsyncApi);
+ApiComparator comparator = new ApiComparator();
+ObjectDiff objectDiff = comparator.compare(oldApi, newApi);
 ```
 jopenapicmp is available in the Maven Central Repository:
 [![maven](https://img.shields.io/maven-central/v/io.github.siom79.jopenapicmp/jopenapicmp?color=green)](https://central.sonatype.com/artifact/io.github.siom79.jopenapicmp/jopenapicmp)
@@ -69,9 +69,11 @@ an asyncapi specification.
 
 ## Features
 
-- Java API to parse async API specifications
-- Comparison of two parsed async API specifications
+- Java API to parse OpenAPI and async API specifications
+- Comparison of two parsed API specifications
 - Differences can be printed out as simple YAML diff format
+- [HTML report](#html-report)
+- Check for incompatibilities
 
 ### Planned features
 
@@ -79,7 +81,6 @@ Development of this tool is not completed, yet. Hence, there are a lot of planne
 features:
 
 - Evaluation of more changes as breaking or not-breaking
-- HTML report
 - Gradle plugin
 
 ## Usage
@@ -137,52 +138,99 @@ To integrate the output into your build, you can utilize the maven plugin:
 </build>
 ```
 
-Sample output:
+Sample output (old values and incompatibilities are printed as comment):
 
 ```yaml
-asyncapi: 2.6.0 (===)
-id: https://github.com/siom79/jopenapicmp (===)
-info: (===)
-  description: This is a sample app. (===)
-  termsOfService: https://asyncapi.org/terms/ (===)
-  title: AsyncAPI Sample App (===)
-  version: 1.0.0 (*** old: 0.1.0)
-  license: (===)
-    name: Apache 2.0 (===)
-    url: https://www.apache.org/licenses/LICENSE-2.0.html (===)
-  contact: (===)
-    name: API Support (===)
-    url: https://www.asyncapi.org/support (===)
-    email: support@asyncapi.org (*** old: team@asyncapi.org)
-servers: (===)
-  production: (===)
-    protocol: secure-mqtt (===)
-    description: The production API server (===)
-    url: gigantic-server.com:{port}/path (===)
-    variables: (===)
-      port: (===)
-        defaultValue: 8883 (===)
-        enums: (***)
-          - 8883 (===)
-          - 8884 (+++)
-channels: (===)
-  userSignedUp: (===)
-    subscribe: (===)
-      summary: Action to sign a user up. (===)
-      operationId: userSignup (===)
-      message: (===)
-        contentType: application/json (===)
-        payload: (===)
-          format: object (===)
-          properties: (===)
-            role: (+++, compatibility change: SCHEMA_PROPERTY_ADDED)
-              format: string (+++)
-            user: (===)
-              format: string (===)
+asyncapi: 2.6.0 # ===
+id: https://github.com/siom79/jopenapicmp # ===
+info: # ===
+  description: This is a sample app. # ===
+  termsOfService: https://asyncapi.org/terms/ # ===
+  title: AsyncAPI Sample App # ===
+  version: 1.0.0 # *** old: 0.1.0
+  license: # ===
+    name: Apache 2.0 # ===
+    url: https://www.apache.org/licenses/LICENSE-2.0.html # ===
+  contact: # ===
+    name: API Support # ===
+    url: https://www.asyncapi.org/support # ===
+    email: support@asyncapi.org # *** old: team@asyncapi.org
+servers: # ===
+  development: # ===
+    protocol: amqp # ===
+    description: Development AMQP broker. # ===
+    protocolVersion: 0-9-1 # ===
+    url: localhost:5672 # ===
+    tags: # ===
+      - name: env:development # ===
+        description: This environment is meant for developers to run their own tests. # ===
+  staging: # ===
+    protocol: amqp # ===
+    description: RabbitMQ broker. Use the `env` variable to point to either `production` or `staging`. # *** old: RabbitMQ broker. Use the `env` variable to point to either `production`.
+    url: rabbitmq.in.mycompany.com:5672 # ===
+    variables: # ===
+      env: # ===
+        description: Environment to connect to. It can be either `production` or `staging`. # ===
+        enums: # ===
+          - production # ===
+          - staging # ===
+    tags: # +++
+      - name: env:staging # +++
+        description: This environment is meant for staging. # +++
+defaultContentType: application/json # ===
+channels: # ===
+  userSignedUp: # ===
+    subscribe: # ===
+      summary: Action to sign a user up. # ===
+      operationId: userSignup # ===
+      description: A longer description # ===
+      message: # ===
+        contentType: application/json # ===
+        headers: # ===
+          format: object # ===
+          properties: # ===
+            correlationId: # ===
+              description: Correlation ID set by application # ===
+              format: string # ===
+            applicationInstanceId: # ===
+              description: Unique identifier for a given instance of the publishing application # ===
+              format: string # ===
+        payload: # ===
+          format: object # ===
+          properties: # ===
+            role: # +++, compatibility change: SCHEMA_PROPERTY_ADDED
+              format: string # +++
+            user: # ===
+              format: string # ===
 [...]
 ```
 
-The following incompatibilities ares detected:
+<a id="html-report"></a>
+
+### HTML report
+
+The option `--html-file` additionally writes a report as a single HTML file without external dependencies:
+
+```bash
+java -jar target/jopenapicmp-0.0.4-jar-with-dependencies.jar -o old.yaml -n new.yaml --html-file report.html
+```
+
+It contains a section for each changed operation or channel with search, filters and a light and a dark theme. Changes of
+components show the most severe rating of the places where they are used, with links to these places.
+
+![HTML report with the summary, the list of changed sections and the incompatible changes of an operation](images/html-report.png)
+
+The maven plugin writes the report to `target/jopenapicmp.html`. Set the parameter `skipHtmlReport` (property
+`jopenapicmp.skipHtmlReport`) to `true` to turn it off.
+
+### Incompatibilities
+
+For OpenAPI, backward compatible means that existing clients keep working with the new version. The rules `RESPONSE_*` apply
+to data that clients read, the rules `SCHEMA_*` to data that clients write and to messages of asyncapi.
+
+Changes that are not covered by one of these rules are shown as "Not rated" in the HTML report.
+
+The following incompatibilities are detected:
 
 | Incompatibility                  | Backward compatible | Forward compatible |
 |----------------------------------| ------------------- | ------------------ |
@@ -201,3 +249,44 @@ The following incompatibilities ares detected:
 | SCHEMA_MIN_LENGTH_DECREASED      |true | false |
 | SCHEMA_MAX_LENGTH_INCREASED      |true | false |
 | SCHEMA_MAX_LENGTH_DECREASED      |false|true|
+| PATH_ADDED | true | true |
+| PATH_REMOVED | false | false |
+| OPERATION_ADDED | true | true |
+| OPERATION_REMOVED | false | false |
+| PARAMETER_ADDED | true | true |
+| PARAMETER_REQUIRED_ADDED | false | true |
+| PARAMETER_REMOVED | false | false |
+| PARAMETER_BECAME_REQUIRED | false | true |
+| PARAMETER_BECAME_OPTIONAL | true | false |
+| REQUEST_BODY_ADDED | true | true |
+| REQUEST_BODY_REQUIRED_ADDED | false | true |
+| REQUEST_BODY_REMOVED | false | false |
+| REQUEST_BODY_BECAME_REQUIRED | false | true |
+| REQUEST_BODY_BECAME_OPTIONAL | true | false |
+| RESPONSE_ADDED | true | true |
+| RESPONSE_REMOVED | false | false |
+| MEDIA_TYPE_ADDED | true | true |
+| MEDIA_TYPE_REMOVED | false | true |
+| RESPONSE_PROPERTY_REMOVED | false | true |
+| RESPONSE_PROPERTY_REQUIRED_ADDED | true | false |
+| RESPONSE_PROPERTY_REQUIRED_REMOVED | false | true |
+| RESPONSE_MIN_LENGTH_INCREASED | true | false |
+| RESPONSE_MIN_LENGTH_DECREASED | false | true |
+| RESPONSE_MAX_LENGTH_INCREASED | false | true |
+| RESPONSE_MAX_LENGTH_DECREASED | true | false |
+| SCHEMA_MINIMUM_INCREASED | false | true |
+| SCHEMA_MINIMUM_DECREASED | true | false |
+| SCHEMA_MAXIMUM_INCREASED | true | false |
+| SCHEMA_MAXIMUM_DECREASED | false | true |
+| SCHEMA_ENUM_VALUE_ADDED | true | false |
+| SCHEMA_ENUM_VALUE_REMOVED | false | true |
+| RESPONSE_MINIMUM_INCREASED | true | false |
+| RESPONSE_MINIMUM_DECREASED | false | true |
+| RESPONSE_MAXIMUM_INCREASED | false | true |
+| RESPONSE_MAXIMUM_DECREASED | true | false |
+| RESPONSE_ENUM_VALUE_ADDED | false | true |
+| RESPONSE_ENUM_VALUE_REMOVED | true | false |
+| SCHEMA_TYPE_EXTENDED | true | false |
+| SCHEMA_TYPE_RESTRICTED | false | true |
+| RESPONSE_TYPE_EXTENDED | false | true |
+| RESPONSE_TYPE_RESTRICTED | true | false |

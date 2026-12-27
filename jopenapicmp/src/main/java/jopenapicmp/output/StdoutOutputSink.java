@@ -91,7 +91,12 @@ public class StdoutOutputSink implements OutputSink {
 
 	@Override
 	public void objectDiffStart(Indent indent, String key, ChangeStatus changeStatus) {
-		sb.append(indent(indent)).append(key).append(":").append(changeStatus(changeStatus, null)).append("\n");
+		objectDiffStart(indent, key, changeStatus, null);
+	}
+
+	@Override
+	public void objectDiffStart(Indent indent, String key, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+		sb.append(indent(indent)).append(key).append(":").append(changeStatus(changeStatus, hasCompatibilityChanges)).append("\n");
 	}
 
 	private String indent(Indent indent) {

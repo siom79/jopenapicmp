@@ -1,0 +1,26 @@
+openapi: 3.0.0
+info: {title: Shop, version: 1.0.0}
+servers: [{url: "https://a"}]
+paths:
+  /gone: {get: {operationId: g, responses: {'200': {description: ok}}}}
+  /orders:
+    get:
+      description: List all <b>orders</b> of the shop
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: string, maxLength: 10}}
+        - {name: old, in: query}
+      responses:
+        '200': {description: ok, content: {application/json: {schema: {type: array, items: {$ref: '#/components/schemas/Order'}}}}}
+        '404': {description: no}
+    post:
+      requestBody: {content: {application/json: {schema: {$ref: '#/components/schemas/Order'}}}}
+      responses: {'201': {description: created}}
+    delete: {operationId: d}
+  /same: {get: {operationId: same}}
+components:
+  schemas:
+    Order:
+      type: object
+      required: [id]
+      allOf: [{type: object, properties: {x: {type: string}}}]
+      properties: {id: {type: string, maxLength: 10}, note: {type: string}, status: {type: string, enum: [A, B]}}

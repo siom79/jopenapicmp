@@ -8,6 +8,7 @@ import jopenapicmp.model.Model;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 public class OutputProcessor {
 
@@ -75,6 +76,12 @@ public class OutputProcessor {
 			for (Map.Entry<String, IntegerDiff> integerDiffEntry : objectDiff.getIntegerDiffs().entrySet()) {
 				printIntegerDiff(ot, indent, integerDiffEntry.getKey(), integerDiffEntry.getValue());
 			}
+			for (Map.Entry<String, NumberDiff> numberDiffEntry : objectDiff.getNumberDiffs().entrySet()) {
+				printNumberDiff(ot, indent, numberDiffEntry.getKey(), numberDiffEntry.getValue());
+			}
+			for (Map.Entry<String, BooleanDiff> booleanDiffEntry : objectDiff.getBooleanDiffs().entrySet()) {
+				printBooleanDiff(ot, indent, booleanDiffEntry.getKey(), booleanDiffEntry.getValue());
+			}
 			if (objectDiff.getChangeStatus() == ChangeStatus.ADDED) {
 				printModel(ot, indent, objectDiff.getNewValue(), objectDiff.getChangeStatus());
 			} else if (objectDiff.getChangeStatus() == ChangeStatus.REMOVED) {
@@ -131,6 +138,10 @@ public class OutputProcessor {
     }
 
     private void printMapDiffEntries(OutputSink ot, Indent indent, String key, MapDiff.MapDiffEntry mapDiffEntry) {
+        if (mapDiffEntry.getStringDiff() != null) {
+            printStringDiff(ot, indent, key, mapDiffEntry.getStringDiff());
+            return;
+        }
         ot.mapDiffEntry(indent, key, mapDiffEntry.getChangeStatus(), mapDiffEntry);
         ObjectDiff objectDiff = mapDiffEntry.getObjectDiff();
         if (!objectDiff.isNull()) {
@@ -140,7 +151,7 @@ public class OutputProcessor {
 
     private void printObjectDiff(OutputSink ot, Indent indent, String key, ObjectDiff objectDiff) {
         if (!objectDiff.isNull()) {
-            ot.objectDiffStart(indent, key, objectDiff.getChangeStatus());
+            ot.objectDiffStart(indent, key, objectDiff.getChangeStatus(), objectDiff);
             printObjectDiff(ot, indent.incDefault(), objectDiff);
         }
     }
@@ -168,7 +179,7 @@ public class OutputProcessor {
 					if (value != null) {
 						if (String.class.isAssignableFrom(type)) {
 							os.stringDiff(indent, field.getName(), (String) value, changeStatus, null);
-						} else if (Integer.class.isAssignableFrom(type)) {
+						} else if (Number.class.isAssignableFrom(type)) {
 							os.stringDiff(indent, field.getName(), value.toString(), changeStatus, null);
 						} else if (Map.class.isAssignableFrom(type)) {
 							Map<String, Object> map = (Map<String, Object>) value;
@@ -231,6 +242,19 @@ public class OutputProcessor {
             ot.stringDiff(indent, key, value.getOldValue(), value.getNewValue(), value.getChangeStatus(), value);
         }
     }
+
+	/* the model does not know whether an unchanged value was present in the specification, hence only changes are printed */
+	private void printBooleanDiff(OutputSink ot, Indent indent, String name, BooleanDiff booleanDiff) {
+		if (booleanDiff.getChangeStatus() == ChangeStatus.CHANGED) {
+			ot.stringDiff(indent, name, String.valueOf(booleanDiff.isOldValue()), String.valueOf(booleanDiff.isNewValue()), booleanDiff.getChangeStatus(), booleanDiff);
+		}
+	}
+
+	private void printNumberDiff(OutputSink ot, Indent indent, String name, NumberDiff numberDiff) {
+		if (!numberDiff.isNull()) {
+			ot.stringDiff(indent, name, Objects.toString(numberDiff.getOldValue(), null), Objects.toString(numberDiff.getNewValue(), null), numberDiff.getChangeStatus(), numberDiff);
+		}
+	}
 
 	private void printIntegerDiff(OutputSink ot, Indent indent, String name, IntegerDiff integerDiff) {
 		if (!integerDiff.isNull()) {

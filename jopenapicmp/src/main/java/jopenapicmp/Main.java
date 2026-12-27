@@ -12,8 +12,13 @@ import jopenapicmp.model.asyncapi.AsyncApi;
 import jopenapicmp.model.openapi.OpenApi;
 import jopenapicmp.output.OutputProcessor;
 import jopenapicmp.output.StdoutOutputSink;
+import jopenapicmp.output.html.HtmlReportRenderer;
 import jopenapicmp.parser.ApiParser;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -31,12 +36,24 @@ public class Main {
             OutputProcessor stdoutYamlOutput = new OutputProcessor(stdoutOutputTracker);
             stdoutYamlOutput.process(diff);
             System.out.println(stdoutOutputTracker);
+            if (config.getHtmlFile() != null) {
+                writeHtmlReport(config, diff);
+            }
         } catch (JAsyncApiCmpUserException e) {
             System.err.println(e.getMessage());
         } catch (Exception e) {
             LOGGER.log(Level.SEVERE, "Execution failed: " + e.getMessage(), e);
         }
     }
+
+	private static void writeHtmlReport(Config config, ObjectDiff diff) {
+		String html = HtmlReportRenderer.render(diff, config.getOldPath(), config.getNewPath());
+		try {
+			Files.write(Paths.get(config.getHtmlFile()), html.getBytes(StandardCharsets.UTF_8));
+		} catch (IOException e) {
+			throw new JAsyncApiCmpUserException("Failed to write HTML report to " + config.getHtmlFile() + ": " + e, e);
+		}
+	}
 
 	private static ObjectDiff getObjectDiff(Config config) {
 		FileLoader fileLoader = new FileLoader();

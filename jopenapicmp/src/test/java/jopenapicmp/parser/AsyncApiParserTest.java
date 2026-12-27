@@ -179,8 +179,8 @@ class AsyncApiParserTest {
 
         Assertions.assertThat(asyncApi.getComponents().getMessageTraits().get("commonHeaders").getHeaders().getType()).isEqualTo("object");
         Assertions.assertThat(asyncApi.getComponents().getMessageTraits().get("commonHeaders").getHeaders().getProperties().get("my-app-header").getType()).isEqualTo("integer");
-        Assertions.assertThat(asyncApi.getComponents().getMessageTraits().get("commonHeaders").getHeaders().getProperties().get("my-app-header").getMinimum()).isEqualTo(0);
-        Assertions.assertThat(asyncApi.getComponents().getMessageTraits().get("commonHeaders").getHeaders().getProperties().get("my-app-header").getMaximum()).isEqualTo(100);
+        Assertions.assertThat(asyncApi.getComponents().getMessageTraits().get("commonHeaders").getHeaders().getProperties().get("my-app-header").getMinimum()).isEqualByComparingTo("0");
+        Assertions.assertThat(asyncApi.getComponents().getMessageTraits().get("commonHeaders").getHeaders().getProperties().get("my-app-header").getMaximum()).isEqualByComparingTo("100");
     }
 
     @Test

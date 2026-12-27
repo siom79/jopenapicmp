@@ -13,6 +13,7 @@ import lombok.ToString;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Getter
 @Setter
@@ -81,63 +82,56 @@ public class ListDiff implements DiffModel {
         }
     }
 
+    /**
+     * Elements are matched by their id (see {@link ListId}), name or title. Elements without such a value
+     * are matched in the order of their appearance.
+     */
     private static void compareListsModel(List oldList, List newList, ListDiff listDiff) {
-        try {
-            Field idField = getIdField(oldList.get(0).getClass(), oldList, newList);
-            if (idField != null) {
-                List<Model> processedNew = new ArrayList<>();
-                for (Object o : oldList) {
-                    Object idFieldValueOld = idField.get(o);
-                    if (idFieldValueOld != null) {
-                        Object foundInNew = null;
-                        for (Object n : newList) {
-                            Object idFieldValueNew = idField.get(n);
-                            if (idFieldValueNew != null) {
-                                if (idFieldValueNew.equals(idFieldValueOld)) {
-                                    foundInNew = n;
-                                    break;
-                                }
-                            }
-                        }
-                        ListDiffEntry<Model> listDiffEntry = new ListDiffEntry<>();
-                        listDiffEntry.setType(ListDiffEntryType.MODEL);
-                        listDiffEntry.setOldValue((Model) o);
-                        if (foundInNew != null) {
-                            listDiffEntry.setNewValue((Model) o);
-                            listDiffEntry.setObjectDiff(ObjectDiff.compare((Class<? extends Model>) o.getClass(), o, foundInNew));
-                            processedNew.add((Model) foundInNew);
-                        } else {
-                            listDiffEntry.setObjectDiff(ObjectDiff.compare((Class<? extends Model>) o.getClass(), o, null));
-                            listDiffEntry.setChangeStatus(ChangeStatus.REMOVED);
-                        }
-                        listDiff.listDiffsEntries.add(listDiffEntry);
-                    } else {
-                        ListDiffEntry<Model> listDiffEntry = new ListDiffEntry<>();
-                        listDiffEntry.setType(ListDiffEntryType.MODEL);
-                        listDiffEntry.setOldValue((Model) o);
-                        listDiffEntry.setObjectDiff(ObjectDiff.compare((Class<? extends Model>) o.getClass(), o, null));
-                        listDiffEntry.setChangeStatus(ChangeStatus.REMOVED);
-                        listDiff.listDiffsEntries.add(listDiffEntry);
-                    }
-                }
-                for (Object n : newList) {
-                    if (processedNew.stream().anyMatch(pn -> {
-                        try {
-                            return idField.get(pn) != null && idField.get(pn).equals(idField.get(n));
-                        } catch (IllegalAccessException e) {
-                            throw new JAsyncApiCmpTechnicalException("Unable to access field: " + e.getMessage(), e);
-                        }
-                    })) {
-                        continue;
-                    }
-                    ListDiffEntry<Model> listDiffEntry = new ListDiffEntry<>();
-                    listDiffEntry.setType(ListDiffEntryType.MODEL);
-                    listDiffEntry.setNewValue((Model) n);
-                    listDiffEntry.setObjectDiff(ObjectDiff.compare((Class<? extends Model>) n.getClass(), null, n));
-                    listDiffEntry.setChangeStatus(ChangeStatus.ADDED);
-                    listDiff.listDiffsEntries.add(listDiffEntry);
+        Field idField = getIdField(oldList.get(0).getClass(), oldList, newList);
+        List<Object> unmatchedNew = new ArrayList<>(newList);
+        for (Object o : oldList) {
+            Object id = getId(idField, o);
+            Object foundInNew = null;
+            for (Object n : unmatchedNew) {
+                if (Objects.equals(id, getId(idField, n))) {
+                    foundInNew = n;
+                    break;
                 }
             }
+            ListDiffEntry<Model> listDiffEntry = new ListDiffEntry<>();
+            listDiffEntry.setType(ListDiffEntryType.MODEL);
+            listDiffEntry.setOldValue((Model) o);
+            listDiffEntry.setNewValue((Model) foundInNew);
+            listDiffEntry.setObjectDiff(ObjectDiff.compare((Class<? extends Model>) o.getClass(), o, foundInNew));
+            if (foundInNew != null) {
+                removeSame(unmatchedNew, foundInNew);
+            } else {
+                listDiffEntry.setChangeStatus(ChangeStatus.REMOVED);
+            }
+            listDiff.listDiffsEntries.add(listDiffEntry);
+        }
+        for (Object n : unmatchedNew) {
+            ListDiffEntry<Model> listDiffEntry = new ListDiffEntry<>();
+            listDiffEntry.setType(ListDiffEntryType.MODEL);
+            listDiffEntry.setNewValue((Model) n);
+            listDiffEntry.setObjectDiff(ObjectDiff.compare((Class<? extends Model>) n.getClass(), null, n));
+            listDiffEntry.setChangeStatus(ChangeStatus.ADDED);
+            listDiff.listDiffsEntries.add(listDiffEntry);
+        }
+    }
+
+    private static void removeSame(List<Object> list, Object element) {
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i) == element) {
+                list.remove(i);
+                return;
+            }
+        }
+    }
+
+    private static Object getId(Field idField, Object o) {
+        try {
+            return idField == null ? null : idField.get(o);
         } catch (IllegalAccessException e) {
             throw new JAsyncApiCmpTechnicalException("Unable to access field: " + e.getMessage(), e);
         }

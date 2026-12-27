@@ -1,13 +1,17 @@
 package jopenapicmp.cmp.diff;
 
 import jopenapicmp.JAsyncApiCmpUserException;
+import jopenapicmp.cmp.ApiCompatibilityChange;
 import jopenapicmp.cmp.ChangeStatus;
+import jopenapicmp.cmp.compat.HasCompatibilityChanges;
 import jopenapicmp.model.Model;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +19,7 @@ import java.util.Map;
 @Getter
 @Setter
 @ToString
-public class ObjectDiff implements DiffModel {
+public class ObjectDiff implements DiffModel, HasCompatibilityChanges {
     private Class<? extends Model> type;
     private Model oldValue;
     private Model newValue;
@@ -26,6 +30,9 @@ public class ObjectDiff implements DiffModel {
     private Map<String, MapDiff> mapDiffs = new HashMap<>();
     private Map<String, ListDiff> listDiffs = new HashMap<>();
 	private Map<String, IntegerDiff> integerDiffs = new HashMap<>();
+	private Map<String, NumberDiff> numberDiffs = new HashMap<>();
+	private Map<String, BooleanDiff> booleanDiffs = new HashMap<>();
+	private List<ApiCompatibilityChange> apiCompatibilityChanges = new ArrayList<>();
 
     public ObjectDiff(Class<? extends Model> type) {
         this.type = type;
@@ -58,6 +65,10 @@ public class ObjectDiff implements DiffModel {
                         compareLists(oldObj, newObj, objectDiff, field, fieldName);
                     } else if (Integer.class.isAssignableFrom(fieldType)) {
 						compareInteger((Model) oldObj, (Model) newObj, objectDiff, field, fieldName);
+					} else if (fieldType == BigDecimal.class) {
+						objectDiff.numberDiffs.put(fieldName, NumberDiff.compare((Model) oldObj, (Model) newObj, (BigDecimal) field.get(oldObj), (BigDecimal) field.get(newObj)));
+					} else if (fieldType == boolean.class) {
+						objectDiff.booleanDiffs.put(fieldName, BooleanDiff.compare(field.getBoolean(oldObj), field.getBoolean(newObj)));
 					}
                 }
             }
@@ -110,6 +121,10 @@ public class ObjectDiff implements DiffModel {
 		Integer newFieldValue = (Integer) field.get(newObj);
 		IntegerDiff integerDiff = IntegerDiff.compare(oldObj, newObj, oldFieldValue, newFieldValue);
 		objectDiff.integerDiffs.put(fieldName, integerDiff);
+	}
+
+	public void addCompatibilityChange(ApiCompatibilityChange apiCompatibilityChange) {
+		this.apiCompatibilityChanges.add(apiCompatibilityChange);
 	}
 
     public boolean isNull() {

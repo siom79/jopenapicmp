@@ -3,6 +3,7 @@ package jopenapicmp.parser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import jopenapicmp.JAsyncApiCmpUserException;
@@ -46,6 +47,7 @@ public class ApiParser {
 	Api parseYaml(byte[] file, String filePath) {
         ObjectMapper mapper = new YAMLMapper();
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));
         try {
             JsonNode jsonNode = mapper.readTree(file);
             ReferenceResolver resolver = new ReferenceResolver();
@@ -59,6 +61,7 @@ public class ApiParser {
 	Api parseJson(byte[] file, String filePath) {
         ObjectMapper mapper = new ObjectMapper();
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+        mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));
         try {
             JsonNode jsonNode = mapper.readTree(file);
             ReferenceResolver resolver = new ReferenceResolver();

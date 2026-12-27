@@ -71,4 +71,13 @@ class CliParserTest {
 
         Assertions.assertThat(exception).isInstanceOf(JAsyncApiCmpUserException.class);
     }
+
+    @Test
+    public void htmlFile() {
+        Config config = new CliParser().parse(new String[]{"-o", "old", "-n", "new", "--html-file", "report.html"});
+
+        Assertions.assertThat(config.getHtmlFile()).isEqualTo("report.html");
+        Assertions.assertThatThrownBy(() -> new CliParser().parse(new String[]{"--html-file"})).isInstanceOf(JAsyncApiCmpUserException.class);
+        Assertions.assertThatThrownBy(() -> new CliParser().parse(new String[]{"--html-file", "-n"})).isInstanceOf(JAsyncApiCmpUserException.class);
+    }
 }

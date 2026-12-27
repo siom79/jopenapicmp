@@ -9,9 +9,13 @@ import lombok.Setter;
 import lombok.ToString;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 @Getter
 @Setter
@@ -28,7 +32,10 @@ public class MapDiff implements DiffModel {
     public static class MapDiffEntry implements DiffModel, HasCompatibilityChanges {
         private Model oldValue;
         private Model newValue;
+        /** null if the values of the map are plain values, see {@link #stringDiff} */
         private ObjectDiff objectDiff;
+        /** null if the values of the map are models, see {@link #objectDiff} */
+        private StringDiff stringDiff;
         private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;
 		private List<ApiCompatibilityChange> apiCompatibilityChanges = new ArrayList<>();
 
@@ -41,74 +48,44 @@ public class MapDiff implements DiffModel {
         MapDiff mapDiff = new MapDiff();
         mapDiff.setOldValue(oldValue);
         mapDiff.setNewValue(newValue);
-        if (oldValue == null && newValue == null) {
-            mapDiff.setChangeStatus(ChangeStatus.UNCHANGED);
-        } else if (oldValue == null) {
-			for (Map.Entry<String, Model> newEntry : newValue.entrySet()) {
-				String newEntryKey = newEntry.getKey();
-				Model newEntryValue = newEntry.getValue();
-				if (newEntryValue == null) {
-					continue;
-				}
-				MapDiffEntry mapDiffEntry = new MapDiffEntry();
-				mapDiffEntry.setNewValue(newEntryValue);
-				mapDiffEntry.setObjectDiff(ObjectDiff.compare(newEntryValue.getClass(), null, newEntryValue));
-				mapDiffEntry.setChangeStatus(ChangeStatus.ADDED);
-				mapDiff.mapDiffEntries.put(newEntryKey, mapDiffEntry);
-			}
+        if (oldValue == null && newValue != null) {
             mapDiff.setChangeStatus(ChangeStatus.ADDED);
-        } else if (newValue == null) {
-			for (Map.Entry<String, Model> oldEntry : oldValue.entrySet()) {
-				String oldEntryKey = oldEntry.getKey();
-				Model oldEntryValue = oldEntry.getValue();
-				if (oldEntryValue == null) {
-					continue;
-				}
-				MapDiffEntry mapDiffEntry = new MapDiffEntry();
-				mapDiffEntry.setOldValue(oldEntryValue);
-				mapDiffEntry.setObjectDiff(ObjectDiff.compare(oldEntryValue.getClass(), oldEntryValue, null));
-				mapDiffEntry.setChangeStatus(ChangeStatus.REMOVED);
-				mapDiff.mapDiffEntries.put(oldEntryKey, mapDiffEntry);
-			}
+        } else if (oldValue != null && newValue == null) {
             mapDiff.setChangeStatus(ChangeStatus.REMOVED);
-        } else {
-            List<String> newProcessed = new ArrayList<>();
-            for (Map.Entry<String, Model> oldEntry : oldValue.entrySet()) {
-                String oldEntryKey = oldEntry.getKey();
-                Model oldEntryValue = oldEntry.getValue();
-                if (oldEntryValue == null) {
-                    continue;
-                }
-                Model newMapEntry = newValue.get(oldEntryKey);
-                MapDiffEntry mapDiffEntry = new MapDiffEntry();
-                mapDiffEntry.setOldValue(oldEntryValue);
-                if (newMapEntry == null) {
-                    mapDiffEntry.setObjectDiff(ObjectDiff.compare(oldEntryValue.getClass(), oldEntryValue, null));
-                    mapDiffEntry.setChangeStatus(ChangeStatus.REMOVED);
-                } else {
-                    mapDiffEntry.setNewValue(newMapEntry);
-                    mapDiffEntry.setObjectDiff(ObjectDiff.compare(oldEntryValue.getClass(), oldEntryValue, newMapEntry));
-                    mapDiffEntry.setChangeStatus(ChangeStatus.UNCHANGED);
-                    newProcessed.add(oldEntryKey);
-                }
-                mapDiff.mapDiffEntries.put(oldEntryKey, mapDiffEntry);
-            }
-            for (Map.Entry<String, Model> newEntry : newValue.entrySet()) {
-                String newEntryKey = newEntry.getKey();
-                Model newEntryValue = newEntry.getValue();
-                if (newEntryValue == null) {
-                    continue;
-                }
-                if (!newProcessed.contains(newEntryKey)) {
-                    MapDiffEntry mapDiffEntry = new MapDiffEntry();
-                    mapDiffEntry.setNewValue(newEntryValue);
-                    mapDiffEntry.setObjectDiff(ObjectDiff.compare(newEntryValue.getClass(), null, newEntryValue));
-                    mapDiffEntry.setChangeStatus(ChangeStatus.ADDED);
-                    mapDiff.mapDiffEntries.put(newEntryKey, mapDiffEntry);
-                }
+        }
+        // the values are not necessarily models, e.g. the scopes of an OAuth flow are strings
+        Map<String, ?> oldMap = oldValue == null ? Collections.emptyMap() : oldValue;
+        Map<String, ?> newMap = newValue == null ? Collections.emptyMap() : newValue;
+        Set<String> keys = new LinkedHashSet<>(oldMap.keySet());
+        keys.addAll(newMap.keySet());
+        for (String key : keys) {
+            Object oldEntry = oldMap.get(key);
+            Object newEntry = newMap.get(key);
+            if (oldEntry != null || newEntry != null) {
+                mapDiff.mapDiffEntries.put(key, compareEntry(oldEntry, newEntry));
             }
         }
         return mapDiff;
+    }
+
+    private static MapDiffEntry compareEntry(Object oldEntry, Object newEntry) {
+        MapDiffEntry mapDiffEntry = new MapDiffEntry();
+        if (oldEntry == null) {
+            mapDiffEntry.setChangeStatus(ChangeStatus.ADDED);
+        } else if (newEntry == null) {
+            mapDiffEntry.setChangeStatus(ChangeStatus.REMOVED);
+        }
+        Object entry = oldEntry != null ? oldEntry : newEntry;
+        if (entry instanceof Model) {
+            mapDiffEntry.setOldValue((Model) oldEntry);
+            mapDiffEntry.setNewValue((Model) newEntry);
+            mapDiffEntry.setObjectDiff(ObjectDiff.compare(((Model) entry).getClass(), oldEntry, newEntry));
+        } else {
+            StringDiff stringDiff = StringDiff.compare(null, null, Objects.toString(oldEntry, null), Objects.toString(newEntry, null));
+            mapDiffEntry.setStringDiff(stringDiff);
+            mapDiffEntry.setChangeStatus(stringDiff.getChangeStatus());
+        }
+        return mapDiffEntry;
     }
 
     public boolean isEmpty() {
