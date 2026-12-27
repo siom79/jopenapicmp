@@ -176,6 +176,8 @@ java -jar target/jopenapicmp-0.0.4-jar-with-dependencies.jar -o old.yaml -n new.
 It contains a section for each changed operation or channel with search, filters and a light and a dark theme. Changes of
 components show the most severe rating of the places where they are used, with links to these places.
 
+![HTML report with the summary, the list of changed sections and the incompatible changes of an operation](src/site/resources/images/html-report.png)
+
 The maven plugin writes the report to `target/jopenapicmp.html`. Set the parameter `skipHtmlReport` (property
 `jopenapicmp.skipHtmlReport`) to `true` to turn it off.
 
