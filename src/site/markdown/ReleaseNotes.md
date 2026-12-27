@@ -3,7 +3,7 @@ Versions
 
 The following versions of jopenapicmp are available:
 
-0.0.5 (unreleased)
+0.0.5 (2026-12-27)
 ------------------
 * HTML report (option `--html-file`, written by default by the maven plugin)
 * Compatibility rules for OpenAPI specifications

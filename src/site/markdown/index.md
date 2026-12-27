@@ -4,9 +4,9 @@ jopenapicmp is a tool to compare two versions of an [OpenAPI](https://swagger.io
 an [asyncapi](https://www.asyncapi.com/) specification:
 
 ```bash
-java -jar target/jopenapicmp-0.0.4-jar-with-dependencies.jar -o old.yaml -n new.yaml
+java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml
 ```
-A read-to-use jar file with all dependencies can be downloaded from the Maven Central Repository [here](https://repo1.maven.org/maven2/io/github/siom79/jopenapicmp/jopenapicmp/0.0.4/jopenapicmp-0.0.4-jar-with-dependencies.jar).
+A read-to-use jar file with all dependencies can be downloaded from the Maven Central Repository [here](https://repo1.maven.org/maven2/io/github/siom79/jopenapicmp/jopenapicmp/0.0.5/jopenapicmp-0.0.5-jar-with-dependencies.jar).
 
 It can also be used as a library:
 ```java
@@ -23,7 +23,7 @@ jopenapicmp is available in the Maven Central Repository:
 <dependency>
   <groupId>io.github.siom79.jopenapicmp</groupId>
   <artifactId>jopenapicmp</artifactId>
-  <version>0.0.4</version>
+  <version>0.0.5</version>
 </dependency>
 ```
 A maven plugin allows you to integrate the checks into your build:
@@ -33,7 +33,7 @@ A maven plugin allows you to integrate the checks into your build:
 		<plugin>
 			<groupId>io.github.siom79.jopenapicmp</groupId>
 			<artifactId>jopenapicmp-maven-plugin</artifactId>
-			<version>0.0.4</version>
+			<version>0.0.5</version>
 			<executions>
 				<execution>
 					<id>cmp</id>
@@ -91,10 +91,10 @@ To use the tool you can clone the repository, build the tool and run it:
 git clone https://github.com/siom79/jopenapicmp.git
 cd jopenapicmp
 mvn package
-java -jar target/jopenapicmp-0.0.4-jar-with-dependencies.jar -o old.yaml -n new.yaml
+java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml
 ```
 
-A read-to-use jar file with all dependencies can be downloaded from the Maven Central Repository [here](https://repo1.maven.org/maven2/io/github/siom79/jopenapicmp/jopenapicmp/0.0.4/jopenapicmp-0.0.4-jar-with-dependencies.jar).
+A read-to-use jar file with all dependencies can be downloaded from the Maven Central Repository [here](https://repo1.maven.org/maven2/io/github/siom79/jopenapicmp/jopenapicmp/0.0.5/jopenapicmp-0.0.5-jar-with-dependencies.jar).
 Be sure to download the file with the extension `-jar-with-dependencies.jar`.
 
 You can also use it as a library:
@@ -103,7 +103,7 @@ You can also use it as a library:
 <dependency>
   <groupId>io.github.siom79.jopenapicmp</groupId>
   <artifactId>jopenapicmp</artifactId>
-  <version>0.0.4</version>
+  <version>0.0.5</version>
 </dependency>
 ```
 
@@ -115,7 +115,7 @@ To integrate the output into your build, you can utilize the maven plugin:
 		<plugin>
 			<groupId>io.github.siom79.jopenapicmp</groupId>
 			<artifactId>jopenapicmp-maven-plugin</artifactId>
-			<version>0.0.4</version>
+			<version>0.0.5</version>
 			<executions>
 				<execution>
 					<id>cmp</id>
@@ -212,7 +212,7 @@ channels: # ===
 The option `--html-file` additionally writes a report as a single HTML file without external dependencies:
 
 ```bash
-java -jar target/jopenapicmp-0.0.4-jar-with-dependencies.jar -o old.yaml -n new.yaml --html-file report.html
+java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml --html-file report.html
 ```
 
 It contains a section for each changed operation or channel with search, filters and a light and a dark theme. Changes of
