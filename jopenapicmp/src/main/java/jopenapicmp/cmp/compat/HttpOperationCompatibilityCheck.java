@@ -7,6 +7,7 @@ import jopenapicmp.cmp.diff.BooleanDiff;
 import jopenapicmp.cmp.diff.ListDiff;
 import jopenapicmp.cmp.diff.MapDiff;
 import jopenapicmp.cmp.diff.ObjectDiff;
+import jopenapicmp.cmp.diff.StringDiff;
 import jopenapicmp.model.openapi.Parameter;
 import jopenapicmp.model.openapi.RequestBody;
 
@@ -38,6 +39,11 @@ public class HttpOperationCompatibilityCheck {
 			} else {
 				checkRequired(parameterDiff.getObjectDiff(), ApiCompatibilityChange.PARAMETER_BECAME_REQUIRED, ApiCompatibilityChange.PARAMETER_BECAME_OPTIONAL);
 				checkSchema(parameterDiff.getObjectDiff(), Usage.REQUEST);
+				StringDiff nameDiff = parameterDiff.getObjectDiff().getStringDiffs().get("name");
+				if (nameDiff != null && nameDiff.getChangeStatus() == ChangeStatus.CHANGED) {
+					// only path parameters are matched by their position
+					nameDiff.addCompatibilityChange(ApiCompatibilityChange.PATH_PARAMETER_RENAMED);
+				}
 			}
 		}
 	}
@@ -70,6 +76,24 @@ public class HttpOperationCompatibilityCheck {
 				responseDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_REMOVED);
 			} else {
 				checkContent(responseDiff.getObjectDiff(), Usage.RESPONSE);
+				checkHeaders(responseDiff.getObjectDiff());
+			}
+		}
+	}
+
+	private static void checkHeaders(ObjectDiff responseDiff) {
+		MapDiff headersDiff = responseDiff.getMapDiffs().get("headers");
+		if (headersDiff == null) {
+			return;
+		}
+		for (MapDiff.MapDiffEntry headerDiff : headersDiff.getMapDiffEntries().values()) {
+			if (headerDiff.getChangeStatus() == ChangeStatus.ADDED) {
+				headerDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_HEADER_ADDED);
+			} else if (headerDiff.getChangeStatus() == ChangeStatus.REMOVED) {
+				headerDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_HEADER_REMOVED);
+			} else {
+				checkRequired(headerDiff.getObjectDiff(), ApiCompatibilityChange.RESPONSE_HEADER_BECAME_REQUIRED, ApiCompatibilityChange.RESPONSE_HEADER_BECAME_OPTIONAL);
+				checkSchema(headerDiff.getObjectDiff(), Usage.RESPONSE);
 			}
 		}
 	}

@@ -15,5 +15,7 @@ public class Parameter implements Model {
 	private boolean required;
 	private Schema schema;
 	private String style;
+	/** a boolean whose default value depends on the style */
+	private String explode;
 	private String description;
 }

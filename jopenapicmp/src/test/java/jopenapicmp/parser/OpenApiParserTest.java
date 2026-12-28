@@ -1,7 +1,7 @@
 package jopenapicmp.parser;
 
-import jopenapicmp.JAsyncApiCmpUserException;
 import jopenapicmp.model.openapi.OpenApi;
+import jopenapicmp.model.openapi.Schema;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -65,10 +65,12 @@ public class OpenApiParserTest {
 		byte[] bytes = Files.readAllBytes(Paths.get(System.getProperty("user.dir"), "src", "test", "resources", "openapi_recursion.yaml"));
 		ApiParser parser = new ApiParser();
 
-		Exception exception = Assertions.catchException(() -> parser.parse(bytes, "/path"));
+		OpenApi openApi = (OpenApi) parser.parse(bytes, "/path");
 
-		Assertions.assertThat(exception)
-			.isInstanceOf(JAsyncApiCmpUserException.class)
-			.hasMessageContaining("Recursion detected");
+		Schema pet1 = openApi.getComponents().getSchemas().get("Pet1");
+		Schema pet2 = pet1.getProperties().get("name");
+		Assertions.assertThat(pet2.getRef()).isEqualTo("#/components/schemas/Pet2");
+		Assertions.assertThat(pet2.getTarget().getProperties().get("name").getTarget().getProperties()).containsKey("name");
+		Assertions.assertThat(openApi.toString()).contains("Pet2");
 	}
 }

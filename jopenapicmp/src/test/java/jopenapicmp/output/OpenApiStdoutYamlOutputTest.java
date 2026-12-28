@@ -1,5 +1,6 @@
 package jopenapicmp.output;
 
+import jopenapicmp.cmp.ApiCompatibilityCheck;
 import jopenapicmp.cmp.diff.ObjectDiff;
 import jopenapicmp.util.TestUtil;
 import org.assertj.core.api.Assertions;
@@ -173,6 +174,25 @@ public class OpenApiStdoutYamlOutputTest {
 			"      operationId: getPets # ===\n" +
 			"  /food: # ---\n" +
 			"      operationId: postPets # ---\n");
+	}
+
+	@Test
+	public void ratedElementsOfLists() {
+		String yaml = "openapi: 3.0.0\npaths: {/a: {get: {parameters: [%s]}}}\n";
+		Assertions.assertThat(ratedOutput(String.format(yaml, "{name: q, in: query}"), String.format(yaml, ""))).contains(
+			"        - # !---, compatibility change: PARAMETER_REMOVED\n" +
+			"          name: q # ---\n" +
+			"          in: query # ---\n");
+		Assertions.assertThat(ratedOutput(String.format(yaml, "{name: q, in: query, schema: {type: string}}"),
+			String.format(yaml, "{name: q, in: query, explode: false, schema: {type: string, enum: [A], default: A, deprecated: true}}")))
+			.contains("explode: false # +++", "defaultValue: A # +++", "deprecated: true # *** old: false")
+			.contains("            enumeration: # !+++, compatibility change: SCHEMA_ENUM_ADDED\n              - A # +++\n");
+	}
+
+	private static String ratedOutput(String oldYaml, String newYaml) {
+		StdoutOutputSink sink = new StdoutOutputSink();
+		new OutputProcessor(sink).process(new ApiCompatibilityCheck().check(TestUtil.compareOpenApiYaml(oldYaml, newYaml)));
+		return sink.toString();
 	}
 
 	@Test

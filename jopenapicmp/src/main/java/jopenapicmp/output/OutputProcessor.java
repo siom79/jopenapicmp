@@ -100,10 +100,34 @@ public class OutputProcessor {
 	}
 
 	private void printListDiff(OutputSink ot, Indent indent, String key, ListDiff listDiff) {
-        if (!listDiff.isEmpty()) {
-            ot.listDiffStart(indent, key, listDiff.getChangeStatus());
+        List<?> wholeList = null;
+        if (listDiff.isEmpty()) {
+            // the comparison does not create entries if the attribute is missing in one of the versions
+            if (listDiff.getChangeStatus() == ChangeStatus.ADDED) {
+                wholeList = listDiff.getNewValue();
+            } else if (listDiff.getChangeStatus() == ChangeStatus.REMOVED) {
+                wholeList = listDiff.getOldValue();
+            }
+        }
+        boolean hasElements = !listDiff.isEmpty() || wholeList != null && !wholeList.isEmpty();
+        if (hasElements || !listDiff.getApiCompatibilityChanges().isEmpty()) {
+            ot.listDiffStart(indent, key, listDiff.getChangeStatus(), listDiff);
             for (ListDiff.ListDiffEntry<?> listDiffEntry : listDiff.getListDiffsEntries()) {
                 printListDiffEntries(ot, indent.incDefault(), listDiffEntry);
+            }
+            if (wholeList != null) {
+                printList(ot, indent.incDefault(), wholeList, listDiff.getChangeStatus());
+            }
+        }
+    }
+
+    private void printList(OutputSink ot, Indent indent, List<?> list, ChangeStatus changeStatus) {
+        for (Object element : list) {
+            if (element instanceof Model) {
+                ot.listDiffModelStart(indent);
+                printModel(ot, indent.incListIndent().nextTimeNoIndent(), (Model) element, changeStatus);
+            } else {
+                ot.listDiffEntryString(indent, element, changeStatus, null);
             }
         }
     }
@@ -120,10 +144,11 @@ public class OutputProcessor {
 						break;
             }
         } else if (listDiffEntry.getType() == ListDiff.ListDiffEntryType.MODEL) {
-            ot.listDiffModelStart(indent);
+            boolean sameLine = ot.listDiffModelStart(indent, listDiffEntry.getChangeStatus(), listDiffEntry);
             ObjectDiff objectDiff = listDiffEntry.getObjectDiff();
             if (!objectDiff.isNull()) {
-                printObjectDiff(ot, indent.incListIndent().nextTimeNoIndent(), objectDiff);
+                Indent elementIndent = indent.incListIndent();
+                printObjectDiff(ot, sameLine ? elementIndent.nextTimeNoIndent() : elementIndent, objectDiff);
             }
         }
     }
@@ -205,7 +230,7 @@ public class OutputProcessor {
 									os.listDiffStart(indent, field.getName(), changeStatus);
 									for (Object m : list) {
 										os.listDiffEntryMap(indent.incDefault());
-										printModel(os, indent.incDefault().incListIndent().nextTimeNoIndent(), (Model) m, ChangeStatus.ADDED);
+										printModel(os, indent.incDefault().incListIndent().nextTimeNoIndent(), (Model) m, changeStatus);
 									}
 								}
 							}

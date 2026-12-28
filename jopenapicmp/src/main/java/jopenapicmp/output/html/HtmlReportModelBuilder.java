@@ -472,6 +472,13 @@ public class HtmlReportModelBuilder {
 		}
 
 		private void list(String fieldName, String name, ListDiff listDiff, Location location) {
+			if (!listDiff.getApiCompatibilityChanges().isEmpty()) {
+				// the rating concerns the whole list
+				Location changed = location.down(name);
+				add(changed, new Row(name, changed.path, toStatus(listDiff.getChangeStatus()), card.isRated(), listDiff.getApiCompatibilityChanges(),
+					false, linesOf(name, listDiff.getOldValue()), linesOf(name, listDiff.getNewValue())));
+				return;
+			}
 			if (listDiff.isEmpty() && (listDiff.getChangeStatus() == ChangeStatus.ADDED || listDiff.getChangeStatus() == ChangeStatus.REMOVED)) {
 				// the comparison does not create entries if the attribute is missing in one of the versions
 				boolean added = listDiff.getChangeStatus() == ChangeStatus.ADDED;

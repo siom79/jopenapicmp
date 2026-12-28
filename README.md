@@ -181,6 +181,21 @@ components show the most severe rating of the places where they are used, with l
 The maven plugin writes the report to `target/jopenapicmp.html`. Set the parameter `skipHtmlReport` (property
 `jopenapicmp.skipHtmlReport`) to `true` to turn it off.
 
+### Exit codes
+
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | success |
+| 1 | backward incompatible changes have been found (only with the option `--fail-on-incompatible`) |
+| 2 | error, e.g. a file cannot be read or an argument is unknown |
+
+```bash
+java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml --fail-on-incompatible
+```
+
+Set the parameter `failOnIncompatible` (property `jopenapicmp.failOnIncompatible`) of the maven plugin to `true` to let the
+build fail in this case. The reports are written nevertheless.
+
 ### Incompatibilities
 
 For OpenAPI, backward compatible means that existing clients keep working with the new version. The rules `RESPONSE_*` apply
@@ -248,6 +263,46 @@ The following incompatibilities are detected:
 | SCHEMA_TYPE_RESTRICTED | false | true |
 | RESPONSE_TYPE_EXTENDED | false | true |
 | RESPONSE_TYPE_RESTRICTED | true | false |
+| SCHEMA_ENUM_ADDED | false | true |
+| SCHEMA_ENUM_REMOVED | true | false |
+| RESPONSE_ENUM_ADDED | true | false |
+| RESPONSE_ENUM_REMOVED | false | true |
+| SCHEMA_PATTERN_CHANGED | false | false |
+| SCHEMA_PATTERN_ADDED | false | true |
+| SCHEMA_PATTERN_REMOVED | true | false |
+| RESPONSE_PATTERN_ADDED | true | false |
+| RESPONSE_PATTERN_REMOVED | false | true |
+| SCHEMA_FORMAT_CHANGED | false | false |
+| SCHEMA_FORMAT_EXTENDED | true | false |
+| SCHEMA_FORMAT_RESTRICTED | false | true |
+| RESPONSE_FORMAT_EXTENDED | false | true |
+| RESPONSE_FORMAT_RESTRICTED | true | false |
+| SCHEMA_MIN_ITEMS_INCREASED | false | true |
+| SCHEMA_MIN_ITEMS_DECREASED | true | false |
+| SCHEMA_MAX_ITEMS_INCREASED | true | false |
+| SCHEMA_MAX_ITEMS_DECREASED | false | true |
+| RESPONSE_MIN_ITEMS_INCREASED | true | false |
+| RESPONSE_MIN_ITEMS_DECREASED | false | true |
+| RESPONSE_MAX_ITEMS_INCREASED | false | true |
+| RESPONSE_MAX_ITEMS_DECREASED | true | false |
+| SCHEMA_ALTERNATIVES_CHANGED | false | false |
+| SCHEMA_ALTERNATIVE_ADDED | true | false |
+| SCHEMA_ALTERNATIVE_REMOVED | false | true |
+| RESPONSE_ALTERNATIVE_ADDED | false | true |
+| RESPONSE_ALTERNATIVE_REMOVED | true | false |
+| RESPONSE_HEADER_ADDED | true | true |
+| RESPONSE_HEADER_REMOVED | false | true |
+| RESPONSE_HEADER_BECAME_REQUIRED | true | false |
+| RESPONSE_HEADER_BECAME_OPTIONAL | false | true |
+| SECURITY_CHANGED | false | false |
+| SECURITY_RESTRICTED | false | true |
+| SECURITY_RELAXED | true | false |
+| PATH_PARAMETER_RENAMED | true | true |
+
+A limit, `pattern`, `format` or `enum` that is introduced is rated like a more restrictive one. `SCHEMA_ALTERNATIVE*` and
+`RESPONSE_ALTERNATIVE*` are changes of `oneOf` and `anyOf`. The names of path parameters are not relevant: `/users/{id}`
+and `/users/{userId}` are the same path. The security requirements of the whole specification are considered for operations
+without own requirements.
 
 ## Contributions
 

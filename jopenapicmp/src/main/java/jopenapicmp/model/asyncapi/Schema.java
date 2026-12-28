@@ -1,9 +1,11 @@
 package jopenapicmp.model.asyncapi;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jopenapicmp.model.Model;
 import jopenapicmp.model.Reference;
+import jopenapicmp.parser.JsonTextDeserializer;
 import jopenapicmp.parser.TypeDeserializer;
 import lombok.Getter;
 import lombok.Setter;
@@ -24,6 +26,11 @@ public class Schema implements Reference, Model {
     @JsonDeserialize(using = TypeDeserializer.class)
     private String type;
     private String description;
+    /** a single value or JSON */
+    @JsonProperty("default")
+    @JsonDeserialize(using = JsonTextDeserializer.class)
+    private String defaultValue;
+    private boolean deprecated;
     private List<String> required = new ArrayList<>();
     private Map<String, Schema> properties = new HashMap<>();
     private Object additionalProperties;
@@ -56,6 +63,11 @@ public class Schema implements Reference, Model {
     private List<Schema> anyOf;
     private List<Schema> oneOf;
     private Schema not;
+    private String discriminator;
     @JsonProperty("$ref")
     private String ref;
+    /** see {@link Reference#getTarget()} */
+    @JsonIgnore
+    @ToString.Exclude
+    private transient Schema target;
 }

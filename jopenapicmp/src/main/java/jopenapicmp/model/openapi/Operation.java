@@ -1,5 +1,6 @@
 package jopenapicmp.model.openapi;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jopenapicmp.model.Model;
 import lombok.Getter;
@@ -29,4 +30,12 @@ public class Operation implements Model {
 	@JsonDeserialize(contentUsing = SecurityRequirementDeserializer.class)
 	private List<String> security = new ArrayList<>();
 	private List<Server> servers = new ArrayList<>();
+	/** false if the security requirements of the whole specification apply, an empty list turns them off */
+	@JsonIgnore
+	private transient boolean securityDeclared;
+
+	public void setSecurity(List<String> security) {
+		this.security = security;
+		this.securityDeclared = security != null;
+	}
 }

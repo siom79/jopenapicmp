@@ -1,11 +1,13 @@
 package jopenapicmp.model.openapi;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jopenapicmp.model.Model;
 import jopenapicmp.model.Reference;
 import jopenapicmp.model.asyncapi.ListId;
 import jopenapicmp.model.asyncapi.SchemaPattern;
+import jopenapicmp.parser.JsonTextDeserializer;
 import jopenapicmp.parser.TypeDeserializer;
 import lombok.Getter;
 import lombok.Setter;
@@ -26,6 +28,13 @@ public class Schema implements Model, Reference {
 	@JsonDeserialize(using = TypeDeserializer.class)
 	private String type;
 	private String description;
+	/** a single value or JSON */
+	@JsonProperty("default")
+	@JsonDeserialize(using = JsonTextDeserializer.class)
+	private String defaultValue;
+	/** until OpenAPI 3.0, later versions have the type <code>null</code> */
+	private boolean nullable;
+	private boolean deprecated;
 	private List<String> required = new ArrayList<>();
 	private Map<String, Schema> properties = new HashMap<>();
 	private Object additionalProperties;
@@ -54,10 +63,15 @@ public class Schema implements Model, Reference {
 	private String constant;
 	private boolean readOnly;
 	private boolean writeOnly;
-	private List<jopenapicmp.model.asyncapi.Schema> allOf;
-	private List<jopenapicmp.model.asyncapi.Schema> anyOf;
-	private List<jopenapicmp.model.asyncapi.Schema> oneOf;
-	private jopenapicmp.model.asyncapi.Schema not;
+	private List<Schema> allOf;
+	private List<Schema> anyOf;
+	private List<Schema> oneOf;
+	private Schema not;
+	private Discriminator discriminator;
 	@JsonProperty("$ref")
 	private String ref;
+	/** see {@link Reference#getTarget()} */
+	@JsonIgnore
+	@ToString.Exclude
+	private transient Schema target;
 }

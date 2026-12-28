@@ -11,6 +11,8 @@ import jopenapicmp.model.Api;
 import jopenapicmp.model.asyncapi.AsyncApi;
 import jopenapicmp.model.openapi.OpenApi;
 
+import java.io.IOException;
+
 public class ApiParser {
 
     private enum Format {
@@ -49,10 +51,7 @@ public class ApiParser {
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));
         try {
-            JsonNode jsonNode = mapper.readTree(file);
-            ReferenceResolver resolver = new ReferenceResolver();
-            resolver.resolveRefs(jsonNode);
-            return mapper.treeToValue(jsonNode, detectType(jsonNode));
+            return read(mapper, file);
         } catch (Exception e) {
             throw new JAsyncApiCmpUserException("Failed to parse YAML (" + filePath + "): " + e.getMessage(), e);
         }
@@ -63,14 +62,22 @@ public class ApiParser {
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));
         try {
-            JsonNode jsonNode = mapper.readTree(file);
-            ReferenceResolver resolver = new ReferenceResolver();
-            resolver.resolveRefs(jsonNode);
-            return mapper.treeToValue(jsonNode, detectType(jsonNode));
+            return read(mapper, file);
         } catch (Exception e) {
             throw new JAsyncApiCmpUserException("Failed to parse JSON (" + filePath + "): " + e.getMessage(), e);
         }
     }
+
+	private Api read(ObjectMapper mapper, byte[] file) throws IOException {
+		JsonNode jsonNode = mapper.readTree(file);
+		ReferenceResolver resolver = new ReferenceResolver();
+		resolver.resolveRefs(jsonNode);
+		Api api = mapper.treeToValue(jsonNode, detectType(jsonNode));
+		if (!resolver.getRecursiveReferences().isEmpty()) {
+			new RecursiveReferenceLinker(mapper, jsonNode, resolver.getRecursiveReferences()).link(api);
+		}
+		return api;
+	}
 
     private Format detectFormat(byte[] file) {
         for (byte b : file) {

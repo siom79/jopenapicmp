@@ -3,6 +3,7 @@ package jopenapicmp.output.html;
 import jopenapicmp.cmp.diff.StringDiff;
 import jopenapicmp.model.Api;
 import jopenapicmp.model.Model;
+import jopenapicmp.model.Reference;
 import jopenapicmp.output.html.HtmlReport.Row;
 import jopenapicmp.output.html.HtmlReport.Severity;
 import jopenapicmp.output.html.HtmlReport.Usage;
@@ -13,6 +14,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -25,6 +27,7 @@ class ComponentUsages {
 	private static final String PREFIX = "#/components/";
 	private final Map<List<Object>, List<Usage>> usages = new HashMap<>();
 	private final Set<String> references = new HashSet<>();
+	private final Set<Object> followed = Collections.newSetFromMap(new IdentityHashMap<>());
 
 	/**
 	 * @param apis the compared specifications
@@ -66,6 +69,9 @@ class ComponentUsages {
 	}
 
 	private void collectReferences(Object value) {
+		if (value instanceof Reference && ((Reference) value).getTarget() != null && followed.add(((Reference) value).getTarget())) {
+			collectReferences(((Reference) value).getTarget());
+		}
 		if (value instanceof Model) {
 			for (Field field : ModelLines.fieldsOf(value.getClass())) {
 				// references between components do not count, their content is part of the elements that refer to them
