@@ -273,6 +273,149 @@ class PathCompatibilityCheckTest {
 		assertThat(changes(String.format(api, ", next: {$ref: '#/components/schemas/A'}"), String.format(api, ""))).containsExactly(RESPONSE_PROPERTY_REMOVED);
 	}
 
+	@Test
+	void additionalProperties() {
+		String open = "{type: object}";
+		String typed = "{type: object, additionalProperties: {type: string}}";
+		String closed = "{type: object, additionalProperties: false}";
+		assertThat(changes(request(open), request(closed))).containsExactly(SCHEMA_ADDITIONAL_PROPERTIES_RESTRICTED);
+		assertThat(changes(request(open), request(typed))).containsExactly(SCHEMA_ADDITIONAL_PROPERTIES_RESTRICTED);
+		assertThat(changes(request(typed), request(closed))).containsExactly(SCHEMA_ADDITIONAL_PROPERTIES_RESTRICTED);
+		assertThat(changes(request(closed), request(typed))).containsExactly(SCHEMA_ADDITIONAL_PROPERTIES_EXTENDED);
+		assertThat(changes(response(open), response(closed))).containsExactly(RESPONSE_ADDITIONAL_PROPERTIES_RESTRICTED);
+		assertThat(changes(response(closed), response(open))).containsExactly(RESPONSE_ADDITIONAL_PROPERTIES_ALLOWED);
+		assertThat(changes(response(typed), response(open))).containsExactly(RESPONSE_ADDITIONAL_PROPERTIES_EXTENDED);
+		assertThat(changes(response(typed), response("{type: object, additionalProperties: {type: integer}}"))).containsExactly(SCHEMA_TYPE_CHANGED);
+		for (String unrestricted : List.of("true", "{}")) {
+			assertThat(changes(request(open), request("{type: object, additionalProperties: " + unrestricted + "}"))).isEmpty();
+		}
+	}
+
+	@Test
+	void recursiveAdditionalProperties() {
+		String api = response("{$ref: '#/components/schemas/A'}")
+			+ "components: {schemas: {A: {type: object, properties: {v: {type: %s}}, additionalProperties: {$ref: '#/components/schemas/A'}}}}\n";
+		assertThat(changes(String.format(api, "string"), String.format(api, "integer"))).containsExactly(SCHEMA_TYPE_CHANGED);
+	}
+
+	@Test
+	void exclusiveLimits() {
+		assertThat(changes(request("{minimum: 1}"), request("{minimum: 1, exclusiveMinimum: true}"))).containsExactly(SCHEMA_MINIMUM_INCREASED);
+		assertThat(changes(response("{maximum: 1, exclusiveMaximum: true}"), response("{maximum: 1}"))).containsExactly(RESPONSE_MAXIMUM_INCREASED);
+		assertThat(changes(request("{exclusiveMinimum: 1}"), request("{exclusiveMinimum: 5}"))).containsExactly(SCHEMA_MINIMUM_INCREASED);
+		assertThat(changes(request("{exclusiveMaximum: 5}"), request("{maximum: 5}"))).containsExactly(SCHEMA_MAXIMUM_INCREASED);
+		assertThat(changes(request("{minimum: 1, exclusiveMinimum: true}"), request("{exclusiveMinimum: 1.0}"))).isEmpty();
+		assertThat(changes(request("{minimum: 5}"), request("{minimum: 5, exclusiveMinimum: 2}"))).isEmpty();
+	}
+
+	@Test
+	void uniqueItemsNumberOfPropertiesAndMultipleOf() {
+		String none = "{type: object}";
+		String limited = "{type: object, uniqueItems: true, minProperties: 1, maxProperties: 5, multipleOf: 2}";
+		assertThat(changes(request(none), request(limited))).containsExactlyInAnyOrder(
+			SCHEMA_UNIQUE_ITEMS_ADDED, SCHEMA_MIN_PROPERTIES_INCREASED, SCHEMA_MAX_PROPERTIES_DECREASED, SCHEMA_MULTIPLE_OF_RESTRICTED);
+		assertThat(changes(response(limited), response(none))).containsExactlyInAnyOrder(
+			RESPONSE_UNIQUE_ITEMS_REMOVED, RESPONSE_MIN_PROPERTIES_DECREASED, RESPONSE_MAX_PROPERTIES_INCREASED, RESPONSE_MULTIPLE_OF_EXTENDED);
+		assertThat(changes(request("{multipleOf: 2}"), request("{multipleOf: 4}"))).containsExactly(SCHEMA_MULTIPLE_OF_RESTRICTED);
+		assertThat(changes(request("{multipleOf: 0.2}"), request("{multipleOf: 0.1}"))).containsExactly(SCHEMA_MULTIPLE_OF_EXTENDED);
+		assertThat(changes(request("{multipleOf: 2}"), request("{multipleOf: 3}"))).containsExactly(SCHEMA_MULTIPLE_OF_CHANGED);
+	}
+
+	@Test
+	void elementsOfAllOf() {
+		String a = "{title: a, properties: {a: " + STRING + "}}";
+		String b = "{title: b, properties: {b: " + STRING + "}, required: [b]}";
+		String one = "{allOf: [" + a + "]}";
+		String both = "{allOf: [" + a + ", " + b + "]}";
+		assertThat(changes(request(one), request(both))).containsExactlyInAnyOrder(SCHEMA_PROPERTY_ADDED, SCHEMA_PROPERTY_REQUIRED_ADDED);
+		assertThat(changes(response(one), response(both))).containsExactlyInAnyOrder(SCHEMA_PROPERTY_ADDED, RESPONSE_PROPERTY_REQUIRED_ADDED);
+		assertThat(changes(response(both), response(one))).containsExactlyInAnyOrder(RESPONSE_PROPERTY_REMOVED, RESPONSE_PROPERTY_REQUIRED_REMOVED);
+		assertThat(changes(request("{type: object}"), request("{type: object, allOf: [" + b + "]}")))
+			.containsExactlyInAnyOrder(SCHEMA_PROPERTY_ADDED, SCHEMA_PROPERTY_REQUIRED_ADDED);
+		// the property has already been required before
+		assertThat(changes(request(both), request("{allOf: [" + a + ", " + b + ", {title: c, required: [b]}]}"))).isEmpty();
+	}
+
+	@Test
+	void readOnlyWriteOnlyAndDiscriminator() {
+		String none = "{required: [a], properties: {a: {type: string}}}";
+		String readOnly = "{required: [a], properties: {a: {type: string, readOnly: true}}}";
+		String writeOnly = "{required: [a], properties: {a: {type: string, writeOnly: true}}}";
+		assertThat(changes(request(none), request(readOnly))).containsExactly(SCHEMA_PROPERTY_READ_ONLY_ADDED);
+		assertThat(changes(request(readOnly), request(none))).containsExactlyInAnyOrder(SCHEMA_PROPERTY_READ_ONLY_REMOVED, SCHEMA_PROPERTY_REQUIRED_ADDED);
+		assertThat(changes(response(none), response(readOnly))).isEmpty();
+		assertThat(changes(response(none), response(writeOnly))).containsExactly(RESPONSE_PROPERTY_WRITE_ONLY_ADDED);
+		assertThat(changes(response("{discriminator: {propertyName: a}}"), response("{discriminator: {propertyName: b}}"))).containsExactly(SCHEMA_DISCRIMINATOR_CHANGED);
+	}
+
+	@Test
+	void serializationOfParametersAndHeaders() {
+		String parameter = "parameters: [{name: p, in: query, schema: {type: %s}%s}]";
+		String array = get(String.format(parameter, "array", ""));
+		assertThat(changes(array, get(String.format(parameter, "array", ", explode: false")))).containsExactly(PARAMETER_SERIALIZATION_CHANGED);
+		assertThat(changes(array, get(String.format(parameter, "array", ", style: pipeDelimited")))).containsExactly(PARAMETER_SERIALIZATION_CHANGED);
+		assertThat(changes(array, get(String.format(parameter, "array", ", style: form, explode: true")))).isEmpty();
+		assertThat(changes(get(String.format(parameter, "string", "")), get(String.format(parameter, "string", ", explode: false")))).isEmpty();
+		assertThat(changes(get(String.format(parameter, "string", ", allowEmptyValue: true")), get(String.format(parameter, "string", ""))))
+			.containsExactly(PARAMETER_EMPTY_VALUE_DISALLOWED);
+		assertThat(changes(get("parameters: [{name: p, in: query}]"), get("parameters: [{name: p, in: header}]"))).containsExactly(PARAMETER_LOCATION_CHANGED);
+		String header = "responses: {'200': {headers: {X: {schema: {type: array}%s}}}}";
+		assertThat(changes(get(String.format(header, "")), get(String.format(header, ", explode: true")))).containsExactly(RESPONSE_HEADER_SERIALIZATION_CHANGED);
+	}
+
+	@Test
+	void securitySchemes() {
+		String api = get("operationId: a, security: [{s: []}]") + "components: {securitySchemes: {s: %s}}\n";
+		String key = "{type: apiKey, in: header, name: K}";
+		assertThat(changes(String.format(api, key), String.format(api, "{type: apiKey, in: header, name: L}"))).containsExactly(SECURITY_SCHEME_CHANGED);
+		assertThat(changes(String.format(api, key), String.format(api, "{type: http, scheme: basic}"))).containsExactly(SECURITY_SCHEME_CHANGED);
+		assertThat(changes(String.format(api, "{type: http, scheme: Bearer}"), String.format(api, "{type: http, scheme: bearer, bearerFormat: JWT}"))).isEmpty();
+		String flow = "{type: oauth2, flows: {%s: {tokenUrl: '%s'}}}";
+		String token = String.format(api, String.format(flow, "clientCredentials", "https://a"));
+		assertThat(changes(token, String.format(api, String.format(flow, "clientCredentials", "https://b")))).containsExactly(SECURITY_SCHEME_CHANGED);
+		assertThat(changes(token, String.format(api, String.format(flow, "password", "https://a")))).containsExactlyInAnyOrder(SECURITY_FLOW_REMOVED, SECURITY_FLOW_ADDED);
+		// not used by any operation
+		String unused = get("operationId: a") + "components: {securitySchemes: {s: %s}}\n";
+		assertThat(changes(String.format(unused, key), String.format(unused, "{type: http, scheme: basic}"))).isEmpty();
+	}
+
+	@Test
+	void callbacks() {
+		String none = get("operationId: a");
+		String api = get("operationId: a, callbacks: {c: {'{$request.body#/u}': {post: {%s}}}}");
+		String request = String.format(api, "requestBody: {%s content: {a/a: {schema: {type: object, properties: {%s}}}}}");
+		String response = String.format(api, "responses: {'200': {content: {a/a: {schema: {type: object, properties: {%s}}}}}}");
+		String a = "a: {type: string}";
+		assertThat(changes(none, String.format(request, "", a))).containsExactly(CALLBACK_ADDED);
+		assertThat(changes(String.format(request, "", a), none)).containsExactly(CALLBACK_REMOVED);
+		assertThat(changes(String.format(request, "", a), String.format(request, "", ""))).containsExactly(RESPONSE_PROPERTY_REMOVED);
+		assertThat(changes(String.format(response, a), String.format(response, ""))).containsExactly(SCHEMA_PROPERTY_REMOVED);
+		assertThat(changes(String.format(request, "required: true,", a), String.format(request, "", a))).containsExactly(CALLBACK_DATA_BECAME_OPTIONAL);
+		assertThat(changes(String.format(request, "", a), String.format(request, "", a))).isEmpty();
+	}
+
+	@Test
+	void constants() {
+		String none = "{type: string}";
+		String a = "{type: string, const: a}";
+		assertThat(changes(request(a), request("{type: string, const: b}"))).containsExactly(SCHEMA_CONST_CHANGED);
+		assertThat(changes(response(a), response("{type: string, const: b}"))).containsExactly(SCHEMA_CONST_CHANGED);
+		assertThat(changes(request(none), request(a))).containsExactly(SCHEMA_CONST_ADDED);
+		assertThat(changes(request(a), request(none))).containsExactly(SCHEMA_CONST_REMOVED);
+		assertThat(changes(response(none), response(a))).containsExactly(RESPONSE_CONST_ADDED);
+		assertThat(changes(response(a), response(none))).containsExactly(RESPONSE_CONST_REMOVED);
+		assertThat(changes(request("{const: null}"), request("{const: {b: 1}}"))).containsExactly(SCHEMA_CONST_CHANGED);
+	}
+
+	@Test
+	void constantAndEnumAreComparedByTheirValues() {
+		String a = "{type: string, const: a}";
+		assertThat(changes(request(a), request("{type: string, enum: [a]}"))).isEmpty();
+		assertThat(changes(request(a), request("{type: string, enum: [a, b]}"))).containsExactly(SCHEMA_CONST_REMOVED);
+		assertThat(changes(response("{type: string, enum: [a, b]}"), response(a))).containsExactly(RESPONSE_CONST_ADDED);
+		assertThat(changes(request(a), request("{type: string, enum: [b, c]}"))).containsExactly(SCHEMA_CONST_CHANGED);
+	}
+
 	private static String path(String path, String item) {
 		return "openapi: 3.0.0\npaths:\n  " + path + ": " + item + "\n";
 	}

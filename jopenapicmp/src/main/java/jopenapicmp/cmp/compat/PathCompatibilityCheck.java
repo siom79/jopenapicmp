@@ -33,6 +33,7 @@ public class PathCompatibilityCheck {
 				checkPathItem(pathDiff.getObjectDiff(), securityCheck);
 			}
 		}
+		securityCheck.checkUsedSchemes();
 	}
 
 	private static void checkPathItem(ObjectDiff pathItemDiff, SecurityCompatibilityCheck securityCheck) {

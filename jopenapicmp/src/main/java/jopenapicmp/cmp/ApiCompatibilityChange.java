@@ -102,7 +102,56 @@ public enum ApiCompatibilityChange {
 	SECURITY_CHANGED(false, false),
 	SECURITY_RESTRICTED(false, true),
 	SECURITY_RELAXED(true, false),
-	PATH_PARAMETER_RENAMED(true, true);
+	PATH_PARAMETER_RENAMED(true, true),
+	SCHEMA_ADDITIONAL_PROPERTIES_EXTENDED(true, false),
+	SCHEMA_ADDITIONAL_PROPERTIES_RESTRICTED(false, true),
+	/** unknown properties are now possible, clients ignore them like any other new property */
+	RESPONSE_ADDITIONAL_PROPERTIES_ALLOWED(true, true),
+	RESPONSE_ADDITIONAL_PROPERTIES_EXTENDED(false, true),
+	RESPONSE_ADDITIONAL_PROPERTIES_RESTRICTED(true, false),
+	SCHEMA_UNIQUE_ITEMS_ADDED(false, true),
+	SCHEMA_UNIQUE_ITEMS_REMOVED(true, false),
+	RESPONSE_UNIQUE_ITEMS_ADDED(true, false),
+	RESPONSE_UNIQUE_ITEMS_REMOVED(false, true),
+	SCHEMA_MIN_PROPERTIES_INCREASED(false, true),
+	SCHEMA_MIN_PROPERTIES_DECREASED(true, false),
+	SCHEMA_MAX_PROPERTIES_INCREASED(true, false),
+	SCHEMA_MAX_PROPERTIES_DECREASED(false, true),
+	RESPONSE_MIN_PROPERTIES_INCREASED(true, false),
+	RESPONSE_MIN_PROPERTIES_DECREASED(false, true),
+	RESPONSE_MAX_PROPERTIES_INCREASED(false, true),
+	RESPONSE_MAX_PROPERTIES_DECREASED(true, false),
+	SCHEMA_MULTIPLE_OF_CHANGED(false, false),
+	SCHEMA_MULTIPLE_OF_EXTENDED(true, false),
+	SCHEMA_MULTIPLE_OF_RESTRICTED(false, true),
+	RESPONSE_MULTIPLE_OF_EXTENDED(false, true),
+	RESPONSE_MULTIPLE_OF_RESTRICTED(true, false),
+	SCHEMA_CONST_CHANGED(false, false),
+	SCHEMA_CONST_ADDED(false, true),
+	SCHEMA_CONST_REMOVED(true, false),
+	RESPONSE_CONST_ADDED(true, false),
+	RESPONSE_CONST_REMOVED(false, true),
+	SCHEMA_DISCRIMINATOR_CHANGED(false, false),
+	/** clients must not send the property anymore */
+	SCHEMA_PROPERTY_READ_ONLY_ADDED(false, true),
+	SCHEMA_PROPERTY_READ_ONLY_REMOVED(true, false),
+	/** clients do not receive the property anymore */
+	RESPONSE_PROPERTY_WRITE_ONLY_ADDED(false, true),
+	RESPONSE_PROPERTY_WRITE_ONLY_REMOVED(true, false),
+	PARAMETER_LOCATION_CHANGED(false, false),
+	/** style or explode */
+	PARAMETER_SERIALIZATION_CHANGED(false, false),
+	PARAMETER_EMPTY_VALUE_ALLOWED(true, false),
+	PARAMETER_EMPTY_VALUE_DISALLOWED(false, true),
+	RESPONSE_HEADER_SERIALIZATION_CHANGED(false, false),
+	SECURITY_SCHEME_CHANGED(false, false),
+	SECURITY_FLOW_ADDED(true, false),
+	SECURITY_FLOW_REMOVED(false, true),
+	CALLBACK_ADDED(true, true),
+	CALLBACK_REMOVED(false, true),
+	/** a parameter or the body of the request the client receives */
+	CALLBACK_DATA_BECAME_REQUIRED(true, false),
+	CALLBACK_DATA_BECAME_OPTIONAL(false, true);
 
 	private final boolean backwardCompatible;
 	private final boolean forwardCompatible;

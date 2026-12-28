@@ -1,7 +1,6 @@
 package jopenapicmp.parser;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jopenapicmp.JAsyncApiCmpTechnicalException;
 import jopenapicmp.JAsyncApiCmpUserException;
@@ -23,14 +22,14 @@ import java.util.Set;
  */
 class RecursiveReferenceLinker {
 	private final ObjectMapper mapper;
-	private final JsonNode rootNode;
+	private final Documents documents;
 	private final Set<String> recursiveReferences;
 	private final Map<List<Object>, Model> targets = new HashMap<>();
 	private final Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
 
-	RecursiveReferenceLinker(ObjectMapper mapper, JsonNode rootNode, Set<String> recursiveReferences) {
+	RecursiveReferenceLinker(ObjectMapper mapper, Documents documents, Set<String> recursiveReferences) {
 		this.mapper = mapper;
-		this.rootNode = rootNode;
+		this.documents = documents;
 		this.recursiveReferences = recursiveReferences;
 	}
 
@@ -71,7 +70,7 @@ class RecursiveReferenceLinker {
 		List<Object> key = List.of(reference, type);
 		Model target = targets.get(key);
 		if (target == null) {
-			target = mapper.treeToValue(ReferenceResolver.find(rootNode, reference), type);
+			target = mapper.treeToValue(documents.find(reference), type);
 			targets.put(key, target);
 			link(target);
 		}

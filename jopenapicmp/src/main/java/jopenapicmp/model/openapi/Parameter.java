@@ -17,5 +17,6 @@ public class Parameter implements Model {
 	private String style;
 	/** a boolean whose default value depends on the style */
 	private String explode;
+	private boolean allowEmptyValue;
 	private String description;
 }

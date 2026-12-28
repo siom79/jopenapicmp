@@ -10,6 +10,7 @@ import jopenapicmp.cmp.diff.MapDiff;
 import jopenapicmp.cmp.diff.NumberDiff;
 import jopenapicmp.cmp.diff.ObjectDiff;
 import jopenapicmp.cmp.diff.StringDiff;
+import jopenapicmp.model.BooleanSchema;
 import jopenapicmp.model.Model;
 import jopenapicmp.model.openapi.Parameter;
 import jopenapicmp.output.html.HtmlReport.Card;
@@ -38,7 +39,7 @@ import java.util.stream.Collectors;
  */
 public class HtmlReportModelBuilder {
 	/** Maps whose keys identify the element without naming the map. */
-	private static final Set<String> TRANSPARENT_MAPS = new HashSet<>(Arrays.asList("content", "responses", "properties"));
+	private static final Set<String> TRANSPARENT_MAPS = new HashSet<>(Arrays.asList("content", "responses", "properties", "pathItems"));
 	private static final Map<String, String> NOUNS = new HashMap<>();
 	private static final Map<String, String> OPERATION_GROUPS = new LinkedHashMap<>();
 	private static final Map<String, String> CHANNEL_GROUPS = new LinkedHashMap<>();
@@ -206,7 +207,12 @@ public class HtmlReportModelBuilder {
 		for (Field field : ModelLines.fieldsOf(components.getType())) {
 			int first = report.getCards().size();
 			MapDiff section = components.getMapDiffs().get(field.getName());
-			addElements(section, nounOf(field.getName()), "components › " + field.getName() + " › ", false);
+			// security schemes are used by their name instead of a reference, hence they are rated themselves
+			boolean securitySchemes = "securitySchemes".equals(field.getName());
+			addElements(section, nounOf(field.getName()), "components › " + field.getName() + " › ", securitySchemes);
+			if (securitySchemes) {
+				continue;
+			}
 			for (Card card : report.getCards().subList(first, report.getCards().size())) {
 				boolean referable = isReferable(section.getMapDiffEntries().get(card.getName()).getObjectDiff());
 				String reference = ComponentUsages.referenceTo(field.getName(), card.getName());
@@ -435,6 +441,13 @@ public class HtmlReportModelBuilder {
 				Location changed = location.down(name);
 				add(changed, wholeRow(nounOf(fieldName), changed.path, name, added ? diff.getNewValue() : diff.getOldValue(), added,
 					diff.getApiCompatibilityChanges(), true, card.isRated()));
+				return;
+			}
+			if (BooleanSchema.of(diff.getOldValue()) != null || BooleanSchema.of(diff.getNewValue()) != null) {
+				String oldBoolean = BooleanSchema.of(diff.getOldValue());
+				if (oldBoolean == null || !oldBoolean.equals(BooleanSchema.of(diff.getNewValue()))) {
+					value(name, location, diff.getOldValue(), diff.getNewValue(), ChangeStatus.CHANGED, diff.getApiCompatibilityChanges());
+				}
 				return;
 			}
 			Location childLocation;

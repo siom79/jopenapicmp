@@ -3,12 +3,20 @@ package jopenapicmp.cmp.compat;
 import jopenapicmp.cmp.ApiCompatibilityChange;
 import jopenapicmp.cmp.ChangeStatus;
 import jopenapicmp.cmp.diff.*;
+import jopenapicmp.model.BooleanSchema;
+import jopenapicmp.model.Model;
+import jopenapicmp.model.Reference;
+import jopenapicmp.model.openapi.Schema;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class SchemaCompatibilityCheck {
@@ -34,7 +42,7 @@ public class SchemaCompatibilityCheck {
 		checkType(schemaDiff, usage);
 		checkProperties(schemaDiff, usage);
 		checkRequired(schemaDiff, usage);
-		checkEnum(schemaDiff, usage);
+		checkValues(schemaDiff, usage);
 		checkPattern(schemaDiff, usage);
 		checkFormat(schemaDiff, usage);
 		checkLimit(schemaDiff, "minLength", true,
@@ -49,18 +57,26 @@ public class SchemaCompatibilityCheck {
 		checkLimit(schemaDiff, "maxItems", false,
 			select(usage, ApiCompatibilityChange.SCHEMA_MAX_ITEMS_INCREASED, ApiCompatibilityChange.RESPONSE_MAX_ITEMS_INCREASED),
 			select(usage, ApiCompatibilityChange.SCHEMA_MAX_ITEMS_DECREASED, ApiCompatibilityChange.RESPONSE_MAX_ITEMS_DECREASED));
-		checkLimit(schemaDiff, "minimum", true,
+		checkRange(schemaDiff, "minimum", "exclusiveMinimum", true,
 			select(usage, ApiCompatibilityChange.SCHEMA_MINIMUM_INCREASED, ApiCompatibilityChange.RESPONSE_MINIMUM_INCREASED),
 			select(usage, ApiCompatibilityChange.SCHEMA_MINIMUM_DECREASED, ApiCompatibilityChange.RESPONSE_MINIMUM_DECREASED));
-		checkLimit(schemaDiff, "maximum", false,
+		checkRange(schemaDiff, "maximum", "exclusiveMaximum", false,
 			select(usage, ApiCompatibilityChange.SCHEMA_MAXIMUM_INCREASED, ApiCompatibilityChange.RESPONSE_MAXIMUM_INCREASED),
 			select(usage, ApiCompatibilityChange.SCHEMA_MAXIMUM_DECREASED, ApiCompatibilityChange.RESPONSE_MAXIMUM_DECREASED));
+		checkLimit(schemaDiff, "minProperties", true,
+			select(usage, ApiCompatibilityChange.SCHEMA_MIN_PROPERTIES_INCREASED, ApiCompatibilityChange.RESPONSE_MIN_PROPERTIES_INCREASED),
+			select(usage, ApiCompatibilityChange.SCHEMA_MIN_PROPERTIES_DECREASED, ApiCompatibilityChange.RESPONSE_MIN_PROPERTIES_DECREASED));
+		checkLimit(schemaDiff, "maxProperties", false,
+			select(usage, ApiCompatibilityChange.SCHEMA_MAX_PROPERTIES_INCREASED, ApiCompatibilityChange.RESPONSE_MAX_PROPERTIES_INCREASED),
+			select(usage, ApiCompatibilityChange.SCHEMA_MAX_PROPERTIES_DECREASED, ApiCompatibilityChange.RESPONSE_MAX_PROPERTIES_DECREASED));
+		checkUniqueItems(schemaDiff, usage);
+		checkMultipleOf(schemaDiff, usage);
+		checkAdditionalProperties(schemaDiff, usage);
+		checkDiscriminator(schemaDiff);
 		checkAlternatives(schemaDiff, "oneOf", usage);
 		checkAlternatives(schemaDiff, "anyOf", usage);
-		if (usage != Usage.MESSAGE) {
-			checkItems(schemaDiff, usage);
-			checkAllOf(schemaDiff, usage);
-		}
+		checkItems(schemaDiff, usage);
+		checkAllOf(schemaDiff, usage);
 	}
 
 	private static ApiCompatibilityChange select(Usage usage, ApiCompatibilityChange change, ApiCompatibilityChange responseChange) {
@@ -72,15 +88,95 @@ public class SchemaCompatibilityCheck {
 		if (itemsDiff != null) {
 			check(itemsDiff, usage);
 		}
+		ListDiff prefixItemsDiff = schemaDiff.getListDiffs().get("prefixItems");
+		if (prefixItemsDiff != null) {
+			for (ListDiff.ListDiffEntry<?> listDiffEntry : prefixItemsDiff.getListDiffsEntries()) {
+				if (listDiffEntry.getObjectDiff() != null) {
+					check(listDiffEntry.getObjectDiff(), usage);
+				}
+			}
+		}
 	}
 
 	private static void checkAllOf(ObjectDiff schemaDiff, Usage usage) {
 		ListDiff allOfDiff = schemaDiff.getListDiffs().get("allOf");
-		if (allOfDiff != null) {
-			for (ListDiff.ListDiffEntry<?> listDiffEntry : allOfDiff.getListDiffsEntries()) {
-				if (listDiffEntry.getObjectDiff() != null) {
-					check(listDiffEntry.getObjectDiff(), usage);
-				}
+		if (allOfDiff == null) {
+			return;
+		}
+		if (allOfDiff.isEmpty() && isAddedOrRemoved(allOfDiff)) {
+			boolean added = allOfDiff.getChangeStatus() == ChangeStatus.ADDED;
+			for (Object member : added ? allOfDiff.getNewValue() : allOfDiff.getOldValue()) {
+				rateMember(schemaDiff, member, added, usage, allOfDiff);
+			}
+		}
+		for (ListDiff.ListDiffEntry<?> listDiffEntry : allOfDiff.getListDiffsEntries()) {
+			if (listDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {
+				rateMember(schemaDiff, listDiffEntry.getNewValue(), true, usage, listDiffEntry);
+			} else if (listDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {
+				rateMember(schemaDiff, listDiffEntry.getOldValue(), false, usage, listDiffEntry);
+			} else if (listDiffEntry.getObjectDiff() != null) {
+				check(listDiffEntry.getObjectDiff(), usage);
+			}
+		}
+	}
+
+	/**
+	 * Rates the properties of an element of allOf that exists in one version only. Properties that are defined at another
+	 * place of the schema in the other version are not new or removed.
+	 */
+	private static void rateMember(ObjectDiff schemaDiff, Object member, boolean added, Usage usage, HasCompatibilityChanges diff) {
+		ObjectProperties other = new ObjectProperties(added ? schemaDiff.getOldValue() : schemaDiff.getNewValue());
+		ObjectProperties own = new ObjectProperties(member);
+		if (!other.names.containsAll(own.names)) {
+			addOnce(diff, added ? ApiCompatibilityChange.SCHEMA_PROPERTY_ADDED
+				: select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REMOVED));
+		}
+		if (!other.required.containsAll(own.required)) {
+			addOnce(diff, added
+				? select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_ADDED)
+				: select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_REMOVED));
+		}
+	}
+
+	private static void addOnce(HasCompatibilityChanges diff, ApiCompatibilityChange change) {
+		if (!diff.getApiCompatibilityChanges().contains(change)) {
+			diff.addCompatibilityChange(change);
+		}
+	}
+
+	/** The properties of a schema including those of the elements of allOf. */
+	private static class ObjectProperties {
+		private final Set<String> names = new HashSet<>();
+		private final Set<String> required = new HashSet<>();
+		private final Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+
+		ObjectProperties(Object schema) {
+			add(schema);
+		}
+
+		private void add(Object element) {
+			Object content = Reference.contentOf(element);
+			if (content == null || !visited.add(content)) {
+				return;
+			}
+			if (content instanceof Schema) {
+				Schema schema = (Schema) content;
+				add(schema.getProperties(), schema.getRequired(), schema.getAllOf());
+			} else if (content instanceof jopenapicmp.model.asyncapi.Schema) {
+				jopenapicmp.model.asyncapi.Schema schema = (jopenapicmp.model.asyncapi.Schema) content;
+				add(schema.getProperties(), schema.getRequired(), schema.getAllOf());
+			}
+		}
+
+		private void add(Map<String, ?> properties, List<String> requiredProperties, List<?> allOf) {
+			if (properties != null) {
+				names.addAll(properties.keySet());
+			}
+			if (requiredProperties != null) {
+				required.addAll(requiredProperties);
+			}
+			if (allOf != null) {
+				allOf.forEach(this::add);
 			}
 		}
 	}
@@ -116,8 +212,24 @@ public class SchemaCompatibilityCheck {
 					mapDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REMOVED));
 				} else {
 					check(mapDiffEntry.getObjectDiff(), usage);
+					checkAccess(schemaDiff, mapEntry.getKey(), mapDiffEntry.getObjectDiff(), usage);
 				}
 			}
+		}
+	}
+
+	/** Properties that are only read are not part of requests, those that are only written are not part of responses. */
+	private static void checkAccess(ObjectDiff schemaDiff, String property, ObjectDiff propertyDiff, Usage usage) {
+		if (usage == Usage.REQUEST) {
+			checkFlag(propertyDiff, "readOnly", ApiCompatibilityChange.SCHEMA_PROPERTY_READ_ONLY_ADDED, ApiCompatibilityChange.SCHEMA_PROPERTY_READ_ONLY_REMOVED);
+			BooleanDiff readOnlyDiff = propertyDiff.getBooleanDiffs().get("readOnly");
+			ListDiff requiredDiff = schemaDiff.getListDiffs().get("required");
+			boolean required = requiredDiff != null && requiredDiff.getNewValue() != null && requiredDiff.getNewValue().contains(property);
+			if (required && readOnlyDiff != null && readOnlyDiff.isOldValue() && !readOnlyDiff.isNewValue()) {
+				readOnlyDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED);
+			}
+		} else if (usage == Usage.RESPONSE) {
+			checkFlag(propertyDiff, "writeOnly", ApiCompatibilityChange.RESPONSE_PROPERTY_WRITE_ONLY_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_WRITE_ONLY_REMOVED);
 		}
 	}
 
@@ -187,6 +299,36 @@ public class SchemaCompatibilityCheck {
 		return types;
 	}
 
+	/** A constant is the same as an enum with a single value. */
+	private static void checkValues(ObjectDiff schemaDiff, Usage usage) {
+		StringDiff constantDiff = schemaDiff.getStringDiffs().get("constant");
+		if (constantDiff == null || constantDiff.getChangeStatus() == ChangeStatus.UNCHANGED) {
+			checkEnum(schemaDiff, usage);
+			return;
+		}
+		ListDiff enumDiff = schemaDiff.getListDiffs().get("enumeration");
+		Set<String> oldValues = toValues(constantDiff.getOldValue(), enumDiff == null ? null : enumDiff.getOldValue());
+		Set<String> newValues = toValues(constantDiff.getNewValue(), enumDiff == null ? null : enumDiff.getNewValue());
+		if (oldValues.equals(newValues)) {
+			return;
+		}
+		if (newValues.isEmpty() || !oldValues.isEmpty() && newValues.containsAll(oldValues)) {
+			constantDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_CONST_REMOVED, ApiCompatibilityChange.RESPONSE_CONST_REMOVED));
+		} else if (oldValues.isEmpty() || oldValues.containsAll(newValues)) {
+			constantDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_CONST_ADDED, ApiCompatibilityChange.RESPONSE_CONST_ADDED));
+		} else {
+			constantDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_CONST_CHANGED);
+		}
+	}
+
+	/** @return empty if all values are allowed */
+	private static Set<String> toValues(String constant, List<?> enumeration) {
+		if (constant != null) {
+			return Collections.singleton(constant);
+		}
+		return enumeration == null ? Collections.emptySet() : enumeration.stream().map(String::valueOf).collect(Collectors.toSet());
+	}
+
 	private static void checkEnum(ObjectDiff schemaDiff, Usage usage) {
 		ListDiff enumDiff = schemaDiff.getListDiffs().get("enumeration");
 		if (enumDiff != null && isAddedOrRemoved(enumDiff)) {
@@ -218,9 +360,129 @@ public class SchemaCompatibilityCheck {
 			Integer newValue = integerDiff.getNewValue() == null ? unlimited : integerDiff.getNewValue();
 			checkLimit(integerDiff, oldValue, newValue, lowerLimit, increased, decreased);
 		}
+	}
+
+	/** Like {@link #checkLimit} for a limit that can be exclusive. */
+	private static void checkRange(ObjectDiff schemaDiff, String name, String exclusiveName, boolean lowerLimit,
+								   ApiCompatibilityChange increased, ApiCompatibilityChange decreased) {
 		NumberDiff numberDiff = schemaDiff.getNumberDiffs().get(name);
-		if (numberDiff != null) {
-			checkLimit(numberDiff, numberDiff.getOldValue(), numberDiff.getNewValue(), lowerLimit, increased, decreased);
+		StringDiff exclusiveDiff = schemaDiff.getStringDiffs().get(exclusiveName);
+		if (numberDiff == null || exclusiveDiff == null) {
+			return;
+		}
+		Limit oldLimit = Limit.of(numberDiff.getOldValue(), exclusiveDiff.getOldValue(), lowerLimit);
+		Limit newLimit = Limit.of(numberDiff.getNewValue(), exclusiveDiff.getNewValue(), lowerLimit);
+		checkLimit(numberDiff.getChangeStatus() == ChangeStatus.UNCHANGED ? exclusiveDiff : numberDiff,
+			oldLimit, newLimit, lowerLimit, increased, decreased);
+	}
+
+	/** An exclusive minimum is greater than the same inclusive one, an exclusive maximum is less. */
+	private static class Limit implements Comparable<Limit> {
+		private final BigDecimal value;
+		private final int offset;
+
+		private Limit(BigDecimal value, int offset) {
+			this.value = value;
+			this.offset = offset;
+		}
+
+		/**
+		 * @param exclusive a number or, until OpenAPI 3.0, a boolean that refers to the inclusive limit
+		 * @return the more restrictive limit or null if there is none
+		 */
+		static Limit of(BigDecimal inclusive, String exclusive, boolean lowerLimit) {
+			int exclusiveOffset = lowerLimit ? 1 : -1;
+			Limit limit = inclusive == null ? null : new Limit(inclusive, "true".equals(exclusive) ? exclusiveOffset : 0);
+			if (exclusive == null || "true".equals(exclusive) || "false".equals(exclusive)) {
+				return limit;
+			}
+			Limit exclusiveLimit = new Limit(new BigDecimal(exclusive), exclusiveOffset);
+			return limit == null || exclusiveLimit.compareTo(limit) * exclusiveOffset > 0 ? exclusiveLimit : limit;
+		}
+
+		@Override
+		public int compareTo(Limit other) {
+			int result = value.compareTo(other.value);
+			return result != 0 ? result : Integer.compare(offset, other.offset);
+		}
+	}
+
+	private static void checkUniqueItems(ObjectDiff schemaDiff, Usage usage) {
+		checkFlag(schemaDiff, "uniqueItems",
+			select(usage, ApiCompatibilityChange.SCHEMA_UNIQUE_ITEMS_ADDED, ApiCompatibilityChange.RESPONSE_UNIQUE_ITEMS_ADDED),
+			select(usage, ApiCompatibilityChange.SCHEMA_UNIQUE_ITEMS_REMOVED, ApiCompatibilityChange.RESPONSE_UNIQUE_ITEMS_REMOVED));
+	}
+
+	static void checkFlag(ObjectDiff diff, String name, ApiCompatibilityChange becameTrue, ApiCompatibilityChange becameFalse) {
+		BooleanDiff booleanDiff = diff.getBooleanDiffs().get(name);
+		if (booleanDiff != null && booleanDiff.getChangeStatus() == ChangeStatus.CHANGED) {
+			booleanDiff.addCompatibilityChange(booleanDiff.isNewValue() ? becameTrue : becameFalse);
+		}
+	}
+
+	private static void checkMultipleOf(ObjectDiff schemaDiff, Usage usage) {
+		NumberDiff multipleOfDiff = schemaDiff.getNumberDiffs().get("multipleOf");
+		if (multipleOfDiff == null || multipleOfDiff.getChangeStatus() == ChangeStatus.UNCHANGED) {
+			return;
+		}
+		BigDecimal oldValue = multipleOfDiff.getOldValue();
+		BigDecimal newValue = multipleOfDiff.getNewValue();
+		if (newValue == null || oldValue != null && isMultiple(oldValue, newValue)) {
+			multipleOfDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_MULTIPLE_OF_EXTENDED, ApiCompatibilityChange.RESPONSE_MULTIPLE_OF_EXTENDED));
+		} else if (oldValue == null || isMultiple(newValue, oldValue)) {
+			multipleOfDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_MULTIPLE_OF_RESTRICTED, ApiCompatibilityChange.RESPONSE_MULTIPLE_OF_RESTRICTED));
+		} else {
+			multipleOfDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_MULTIPLE_OF_CHANGED);
+		}
+	}
+
+	private static boolean isMultiple(BigDecimal value, BigDecimal divisor) {
+		return divisor.signum() != 0 && value.remainder(divisor).signum() == 0;
+	}
+
+	/** Additional properties of any type are allowed if the attribute is missing. */
+	private static void checkAdditionalProperties(ObjectDiff schemaDiff, Usage usage) {
+		ObjectDiff diff = schemaDiff.getObjectDiffs().get("additionalProperties");
+		if (diff == null) {
+			return;
+		}
+		boolean oldForbidden = "false".equals(BooleanSchema.of(diff.getOldValue()));
+		boolean newForbidden = "false".equals(BooleanSchema.of(diff.getNewValue()));
+		boolean oldUnrestricted = isUnrestricted(diff.getOldValue());
+		boolean newUnrestricted = isUnrestricted(diff.getNewValue());
+		if (oldForbidden && newForbidden || oldUnrestricted && newUnrestricted) {
+			return;
+		}
+		if (oldForbidden) {
+			diff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ADDITIONAL_PROPERTIES_EXTENDED, ApiCompatibilityChange.RESPONSE_ADDITIONAL_PROPERTIES_ALLOWED));
+		} else if (newUnrestricted) {
+			diff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ADDITIONAL_PROPERTIES_EXTENDED, ApiCompatibilityChange.RESPONSE_ADDITIONAL_PROPERTIES_EXTENDED));
+		} else if (newForbidden || oldUnrestricted) {
+			diff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ADDITIONAL_PROPERTIES_RESTRICTED, ApiCompatibilityChange.RESPONSE_ADDITIONAL_PROPERTIES_RESTRICTED));
+		} else {
+			check(diff, usage);
+		}
+	}
+
+	private static boolean isUnrestricted(Model schema) {
+		return schema == null || "true".equals(BooleanSchema.of(schema))
+			// the texts contain all attributes
+			|| schema.toString().equals(new Schema().toString())
+			|| schema.toString().equals(new jopenapicmp.model.asyncapi.Schema().toString());
+	}
+
+	private static void checkDiscriminator(ObjectDiff schemaDiff) {
+		ObjectDiff discriminatorDiff = schemaDiff.getObjectDiffs().get("discriminator");
+		if (discriminatorDiff == null) {
+			return;
+		}
+		if (discriminatorDiff.getChangeStatus() != ChangeStatus.UNCHANGED) {
+			discriminatorDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_DISCRIMINATOR_CHANGED);
+			return;
+		}
+		StringDiff propertyDiff = discriminatorDiff.getStringDiffs().get("propertyName");
+		if (propertyDiff != null && propertyDiff.getChangeStatus() != ChangeStatus.UNCHANGED) {
+			propertyDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_DISCRIMINATOR_CHANGED);
 		}
 	}
 

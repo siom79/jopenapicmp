@@ -6,6 +6,7 @@ import jopenapicmp.cmp.ApiComparator;
 import jopenapicmp.cmp.ApiCompatibilityChange;
 import jopenapicmp.cmp.ApiCompatibilityCheck;
 import jopenapicmp.cmp.diff.ObjectDiff;
+import jopenapicmp.loader.FileLoader;
 import jopenapicmp.model.Api;
 import jopenapicmp.model.asyncapi.AsyncApi;
 import jopenapicmp.model.openapi.OpenApi;
@@ -46,7 +47,7 @@ public class JOpenApiCmpMojo extends AbstractMojo {
 
 	public void execute() throws MojoExecutionException, MojoFailureException {
 		try {
-			ApiParser apiParser = new ApiParser();
+			ApiParser apiParser = new ApiParser(new FileLoader());
 			Api oldApi = apiParser.parse(Files.readAllBytes(oldVersion.getFile().toPath()), oldVersion.getFile().getPath());
 			Api newApi = apiParser.parse(Files.readAllBytes(newVersion.getFile().toPath()), newVersion.getFile().getPath());
 			ApiComparator comparator = new ApiComparator();

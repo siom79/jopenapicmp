@@ -132,6 +132,7 @@ public class OpenApiStdoutYamlOutputTest {
 			"    get: # ===\n" +
 			"      operationId: getPets # ===\n" +
 			"  /food: # +++\n" +
+			"    get: # +++\n" +
 			"      operationId: postPets # +++\n");
 	}
 
@@ -173,7 +174,22 @@ public class OpenApiStdoutYamlOutputTest {
 			"    get: # ===\n" +
 			"      operationId: getPets # ===\n" +
 			"  /food: # ---\n" +
+			"    get: # ---\n" +
 			"      operationId: postPets # ---\n");
+	}
+
+	@Test
+	public void additionalPropertiesAndCallbacks() {
+		String yaml = "openapi: 3.0.0\npaths: {/a: {post: {callbacks: {c: {'{$url}': {post: {requestBody: {content: {a/a: {schema: {type: object%s}}}}}}}}}}}\n";
+		Assertions.assertThat(ratedOutput(String.format(yaml, ""), String.format(yaml, ", additionalProperties: false"))).contains(
+			"        c: # ===\n" +
+			"          {$url}: # ===\n" +
+			"            post: # ===\n",
+			"additionalProperties: false # !+++, compatibility change: RESPONSE_ADDITIONAL_PROPERTIES_RESTRICTED\n");
+		Assertions.assertThat(ratedOutput(String.format(yaml, ", additionalProperties: true"), String.format(yaml, ", additionalProperties: false")))
+			.contains("additionalProperties: false # !***");
+		Assertions.assertThat(ratedOutput(String.format(yaml, ", additionalProperties: false"), String.format(yaml, ", additionalProperties: {type: string}")))
+			.contains("additionalProperties: # ===, compatibility change: RESPONSE_ADDITIONAL_PROPERTIES_ALLOWED\n", "type: string # +++");
 	}
 
 	@Test

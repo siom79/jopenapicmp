@@ -298,11 +298,67 @@ The following incompatibilities are detected:
 | SECURITY_RESTRICTED | false | true |
 | SECURITY_RELAXED | true | false |
 | PATH_PARAMETER_RENAMED | true | true |
+| SCHEMA_ADDITIONAL_PROPERTIES_EXTENDED | true | false |
+| SCHEMA_ADDITIONAL_PROPERTIES_RESTRICTED | false | true |
+| RESPONSE_ADDITIONAL_PROPERTIES_ALLOWED | true | true |
+| RESPONSE_ADDITIONAL_PROPERTIES_EXTENDED | false | true |
+| RESPONSE_ADDITIONAL_PROPERTIES_RESTRICTED | true | false |
+| SCHEMA_UNIQUE_ITEMS_ADDED | false | true |
+| SCHEMA_UNIQUE_ITEMS_REMOVED | true | false |
+| RESPONSE_UNIQUE_ITEMS_ADDED | true | false |
+| RESPONSE_UNIQUE_ITEMS_REMOVED | false | true |
+| SCHEMA_MIN_PROPERTIES_INCREASED | false | true |
+| SCHEMA_MIN_PROPERTIES_DECREASED | true | false |
+| SCHEMA_MAX_PROPERTIES_INCREASED | true | false |
+| SCHEMA_MAX_PROPERTIES_DECREASED | false | true |
+| RESPONSE_MIN_PROPERTIES_INCREASED | true | false |
+| RESPONSE_MIN_PROPERTIES_DECREASED | false | true |
+| RESPONSE_MAX_PROPERTIES_INCREASED | false | true |
+| RESPONSE_MAX_PROPERTIES_DECREASED | true | false |
+| SCHEMA_MULTIPLE_OF_CHANGED | false | false |
+| SCHEMA_MULTIPLE_OF_EXTENDED | true | false |
+| SCHEMA_MULTIPLE_OF_RESTRICTED | false | true |
+| RESPONSE_MULTIPLE_OF_EXTENDED | false | true |
+| RESPONSE_MULTIPLE_OF_RESTRICTED | true | false |
+| SCHEMA_CONST_CHANGED | false | false |
+| SCHEMA_CONST_ADDED | false | true |
+| SCHEMA_CONST_REMOVED | true | false |
+| RESPONSE_CONST_ADDED | true | false |
+| RESPONSE_CONST_REMOVED | false | true |
+| SCHEMA_DISCRIMINATOR_CHANGED | false | false |
+| SCHEMA_PROPERTY_READ_ONLY_ADDED | false | true |
+| SCHEMA_PROPERTY_READ_ONLY_REMOVED | true | false |
+| RESPONSE_PROPERTY_WRITE_ONLY_ADDED | false | true |
+| RESPONSE_PROPERTY_WRITE_ONLY_REMOVED | true | false |
+| PARAMETER_LOCATION_CHANGED | false | false |
+| PARAMETER_SERIALIZATION_CHANGED | false | false |
+| PARAMETER_EMPTY_VALUE_ALLOWED | true | false |
+| PARAMETER_EMPTY_VALUE_DISALLOWED | false | true |
+| RESPONSE_HEADER_SERIALIZATION_CHANGED | false | false |
+| SECURITY_SCHEME_CHANGED | false | false |
+| SECURITY_FLOW_ADDED | true | false |
+| SECURITY_FLOW_REMOVED | false | true |
+| CALLBACK_ADDED | true | true |
+| CALLBACK_REMOVED | false | true |
+| CALLBACK_DATA_BECAME_REQUIRED | true | false |
+| CALLBACK_DATA_BECAME_OPTIONAL | false | true |
 
 A limit, `pattern`, `format` or `enum` that is introduced is rated like a more restrictive one. `SCHEMA_ALTERNATIVE*` and
 `RESPONSE_ALTERNATIVE*` are changes of `oneOf` and `anyOf`. The names of path parameters are not relevant: `/users/{id}`
 and `/users/{userId}` are the same path. The security requirements of the whole specification are considered for operations
-without own requirements.
+without own requirements. A security scheme is rated if an operation requires it in both versions.
+
+A `const` is treated like an `enum` with a single value, hence replacing one by the other is only rated if the allowed values
+differ. Exclusive limits are rated by the rules `*_MINIMUM_*` and `*_MAXIMUM_*`. Clients receive the requests of callbacks, hence the
+rules `RESPONSE_*` apply to these requests and the rules `SCHEMA_*` to the responses.
+
+### References to other files
+
+References to other files, e.g. `$ref: 'schemas/pet.yaml#/Pet'`, are followed by the command line tool and the maven plugin.
+They are relative to the file that contains them. References to URLs are not supported.
+
+The Java API only reads other files if the parser is created with `new ApiParser(new FileLoader())`. Do not use it for
+specifications of unknown origin, as they can refer to any file.
 
 ## Contributions
 

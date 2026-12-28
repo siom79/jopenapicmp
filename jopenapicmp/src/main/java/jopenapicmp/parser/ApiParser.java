@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import jopenapicmp.JAsyncApiCmpUserException;
+import jopenapicmp.loader.FileLoader;
 import jopenapicmp.model.Api;
 import jopenapicmp.model.asyncapi.AsyncApi;
 import jopenapicmp.model.openapi.OpenApi;
@@ -18,6 +19,25 @@ public class ApiParser {
     private enum Format {
         JSON, YAML
     }
+
+	/** null if the specification must not refer to other files */
+	private final FileLoader fileLoader;
+
+	/**
+	 * Creates a parser that does not access any files. References to other files are errors, hence it is suited for
+	 * specifications of unknown origin.
+	 */
+	public ApiParser() {
+		this(null);
+	}
+
+	/**
+	 * Creates a parser that follows references to other files. The path passed to {@link #parse(byte[], String)} has to be
+	 * the location of the specification, as the references are relative to it.
+	 */
+	public ApiParser(FileLoader fileLoader) {
+		this.fileLoader = fileLoader;
+	}
 
     public Api parse(byte[] file, String filePath) {
         Format format = detectFormat(file);
@@ -51,7 +71,7 @@ public class ApiParser {
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));
         try {
-            return read(mapper, file);
+            return read(mapper, file, filePath);
         } catch (Exception e) {
             throw new JAsyncApiCmpUserException("Failed to parse YAML (" + filePath + "): " + e.getMessage(), e);
         }
@@ -62,21 +82,32 @@ public class ApiParser {
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));
         try {
-            return read(mapper, file);
+            return read(mapper, file, filePath);
         } catch (Exception e) {
             throw new JAsyncApiCmpUserException("Failed to parse JSON (" + filePath + "): " + e.getMessage(), e);
         }
     }
 
-	private Api read(ObjectMapper mapper, byte[] file) throws IOException {
+	private Api read(ObjectMapper mapper, byte[] file, String filePath) throws IOException {
 		JsonNode jsonNode = mapper.readTree(file);
+		Documents documents = fileLoader == null ? new Documents(jsonNode) : new Documents(jsonNode, filePath, this::readExternalDocument);
 		ReferenceResolver resolver = new ReferenceResolver();
-		resolver.resolveRefs(jsonNode);
+		resolver.resolveRefs(documents);
 		Api api = mapper.treeToValue(jsonNode, detectType(jsonNode));
 		if (!resolver.getRecursiveReferences().isEmpty()) {
-			new RecursiveReferenceLinker(mapper, jsonNode, resolver.getRecursiveReferences()).link(api);
+			new RecursiveReferenceLinker(mapper, documents, resolver.getRecursiveReferences()).link(api);
 		}
 		return api;
+	}
+
+	private JsonNode readExternalDocument(String path) {
+		byte[] file = fileLoader.loadFileFromDisc(path);
+		ObjectMapper mapper = detectFormat(file) == Format.JSON ? new ObjectMapper() : new YAMLMapper();
+		try {
+			return mapper.readTree(file);
+		} catch (IOException e) {
+			throw new JAsyncApiCmpUserException("Failed to parse " + path + ": " + e.getMessage(), e);
+		}
 	}
 
     private Format detectFormat(byte[] file) {

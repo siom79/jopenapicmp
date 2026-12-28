@@ -2,7 +2,6 @@ package jopenapicmp.parser;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import jopenapicmp.JAsyncApiCmpUserException;
 
 import java.util.*;
 
@@ -11,14 +10,21 @@ import java.util.*;
  * result would be infinite, see {@link #getRecursiveReferences()}.
  */
 public class ReferenceResolver {
-	private static final String REF = "$ref";
 	private final Set<JsonNode> resolvedNodes = Collections.newSetFromMap(new IdentityHashMap<>());
 	private Set<String> recursiveReferences = Collections.emptySet();
 
     public JsonNode resolveRefs(JsonNode rootNode) {
-        recursiveReferences = findRecursiveReferences(rootNode);
-        resolveRefsRecursive(rootNode, rootNode);
-        return rootNode;
+        return resolveRefs(new Documents(rootNode));
+    }
+
+    JsonNode resolveRefs(Documents documents) {
+        recursiveReferences = findRecursiveReferences(documents);
+        resolveRefsRecursive(documents, documents.getRootNode());
+        // the targets of recursive references are not necessarily part of the specification itself
+        for (String reference : recursiveReferences) {
+            resolveRefsRecursive(documents, documents.find(reference));
+        }
+        return documents.getRootNode();
     }
 
 	/** The references that have not been replaced because their target contains, possibly indirectly, the reference itself. */
@@ -26,29 +32,29 @@ public class ReferenceResolver {
 		return recursiveReferences;
 	}
 
-    private void resolveRefsRecursive(JsonNode rootNode, JsonNode jsonNode) {
+    private void resolveRefsRecursive(Documents documents, JsonNode jsonNode) {
         if (!jsonNode.isContainerNode() || !resolvedNodes.add(jsonNode)) {
             return;
         }
-        String reference = referenceOf(jsonNode);
+        String reference = Documents.referenceOf(jsonNode);
         if (reference != null && !recursiveReferences.contains(reference)) {
-            JsonNode target = find(rootNode, reference);
-            resolveRefsRecursive(rootNode, target);
+            JsonNode target = documents.find(reference);
+            resolveRefsRecursive(documents, target);
             incorporateResolved((ObjectNode) jsonNode, target);
         }
         for (JsonNode child : jsonNode) {
-            resolveRefsRecursive(rootNode, child);
+            resolveRefsRecursive(documents, child);
         }
     }
 
-	private static Set<String> findRecursiveReferences(JsonNode rootNode) {
+	private static Set<String> findRecursiveReferences(Documents documents) {
 		// the references within the target of each reference
 		Map<String, Set<String>> dependencies = new HashMap<>();
-		Deque<String> pending = new ArrayDeque<>(collectReferences(rootNode, new LinkedHashSet<>()));
+		Deque<String> pending = new ArrayDeque<>(collectReferences(documents.getRootNode(), new LinkedHashSet<>()));
 		while (!pending.isEmpty()) {
 			String reference = pending.pop();
 			if (!dependencies.containsKey(reference)) {
-				Set<String> references = collectReferences(find(rootNode, reference), new LinkedHashSet<>());
+				Set<String> references = collectReferences(documents.find(reference), new LinkedHashSet<>());
 				dependencies.put(reference, references);
 				pending.addAll(references);
 			}
@@ -63,7 +69,7 @@ public class ReferenceResolver {
 	}
 
 	private static Set<String> collectReferences(JsonNode node, Set<String> references) {
-		String reference = referenceOf(node);
+		String reference = Documents.referenceOf(node);
 		if (reference != null) {
 			references.add(reference);
 		}
@@ -87,31 +93,6 @@ public class ReferenceResolver {
 			}
 		}
 		return false;
-	}
-
-	private static String referenceOf(JsonNode node) {
-		JsonNode reference = node.isObject() ? node.get(REF) : null;
-		return reference != null && reference.isTextual() ? reference.textValue() : null;
-	}
-
-	static JsonNode find(JsonNode rootNode, String reference) {
-		JsonNode target = rootNode.at(removeHash(reference));
-		if (target.isMissingNode()) {
-			throw new JAsyncApiCmpUserException("Unresolvable reference: " + reference);
-		}
-		return target;
-	}
-
-	private static String removeHash(String jsonPtrExpr) {
-		int indexSeparator = jsonPtrExpr.indexOf('#');
-		if (indexSeparator >= 0) {
-			if (jsonPtrExpr.length() >= (indexSeparator + 2)) {
-				jsonPtrExpr = jsonPtrExpr.substring(indexSeparator + 1);
-			} else {
-				throw new JAsyncApiCmpUserException("Reference too short: " + jsonPtrExpr);
-			}
-		}
-		return jsonPtrExpr;
 	}
 
 	private static void incorporateResolved(ObjectNode jsonNode, JsonNode resolved) {

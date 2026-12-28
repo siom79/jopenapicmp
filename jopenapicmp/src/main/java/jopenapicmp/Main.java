@@ -85,7 +85,7 @@ public class Main {
 		FileLoader fileLoader = new FileLoader();
 		byte[] oldFile = fileLoader.loadFileFromDisc(config.getOldPath());
 		byte[] newFile = fileLoader.loadFileFromDisc(config.getNewPath());
-		ApiParser apiParser = new ApiParser();
+		ApiParser apiParser = new ApiParser(fileLoader);
 		Api oldApi = apiParser.parse(oldFile, config.getOldPath());
 		Api newApi = apiParser.parse(newFile, config.getNewPath());
 		ApiComparator comparator = new ApiComparator();

@@ -3,7 +3,6 @@ package jopenapicmp.cmp.compat;
 import jopenapicmp.cmp.ApiCompatibilityChange;
 import jopenapicmp.cmp.ChangeStatus;
 import jopenapicmp.cmp.compat.SchemaCompatibilityCheck.Usage;
-import jopenapicmp.cmp.diff.BooleanDiff;
 import jopenapicmp.cmp.diff.ListDiff;
 import jopenapicmp.cmp.diff.MapDiff;
 import jopenapicmp.cmp.diff.ObjectDiff;
@@ -11,15 +10,19 @@ import jopenapicmp.cmp.diff.StringDiff;
 import jopenapicmp.model.openapi.Parameter;
 import jopenapicmp.model.openapi.RequestBody;
 
+import java.util.Set;
+
 /**
  * Checks an operation of an OpenAPI specification that exists in both versions.
  */
 public class HttpOperationCompatibilityCheck {
+	private static final Set<String> SINGLE_VALUES = Set.of("string", "integer", "number", "boolean");
 
 	public static void check(ObjectDiff operationDiff) {
 		checkParameters(operationDiff);
 		checkRequestBody(operationDiff);
 		checkResponses(operationDiff);
+		CallbackCompatibilityCheck.check(operationDiff);
 	}
 
 	/**
@@ -39,6 +42,10 @@ public class HttpOperationCompatibilityCheck {
 			} else {
 				checkRequired(parameterDiff.getObjectDiff(), ApiCompatibilityChange.PARAMETER_BECAME_REQUIRED, ApiCompatibilityChange.PARAMETER_BECAME_OPTIONAL);
 				checkSchema(parameterDiff.getObjectDiff(), Usage.REQUEST);
+				checkLocation(parameterDiff.getObjectDiff());
+				checkSerialization(parameterDiff.getObjectDiff());
+				SchemaCompatibilityCheck.checkFlag(parameterDiff.getObjectDiff(), "allowEmptyValue",
+					ApiCompatibilityChange.PARAMETER_EMPTY_VALUE_ALLOWED, ApiCompatibilityChange.PARAMETER_EMPTY_VALUE_DISALLOWED);
 				StringDiff nameDiff = parameterDiff.getObjectDiff().getStringDiffs().get("name");
 				if (nameDiff != null && nameDiff.getChangeStatus() == ChangeStatus.CHANGED) {
 					// only path parameters are matched by their position
@@ -46,6 +53,45 @@ public class HttpOperationCompatibilityCheck {
 				}
 			}
 		}
+	}
+
+	private static void checkLocation(ObjectDiff parameterDiff) {
+		StringDiff inDiff = parameterDiff.getStringDiffs().get("in");
+		if (inDiff != null && inDiff.getChangeStatus() == ChangeStatus.CHANGED) {
+			inDiff.addCompatibilityChange(ApiCompatibilityChange.PARAMETER_LOCATION_CHANGED);
+		}
+	}
+
+	private static void checkSerialization(ObjectDiff parameterDiff) {
+		Parameter oldParameter = (Parameter) parameterDiff.getOldValue();
+		Parameter newParameter = (Parameter) parameterDiff.getNewValue();
+		StringDiff styleDiff = parameterDiff.getStringDiffs().get("style");
+		StringDiff explodeDiff = parameterDiff.getStringDiffs().get("explode");
+		if (styleDiff == null || explodeDiff == null) {
+			return;
+		}
+		if (styleDiff.getChangeStatus() != ChangeStatus.UNCHANGED && !styleOf(oldParameter).equals(styleOf(newParameter))) {
+			styleDiff.addCompatibilityChange(ApiCompatibilityChange.PARAMETER_SERIALIZATION_CHANGED);
+		} else if (explodeDiff.getChangeStatus() != ChangeStatus.UNCHANGED && isExploded(oldParameter) != isExploded(newParameter)
+			&& !(isSingleValue(oldParameter) && isSingleValue(newParameter))) {
+			explodeDiff.addCompatibilityChange(ApiCompatibilityChange.PARAMETER_SERIALIZATION_CHANGED);
+		}
+	}
+
+	private static String styleOf(Parameter parameter) {
+		if (parameter.getStyle() != null) {
+			return parameter.getStyle();
+		}
+		return "path".equals(parameter.getIn()) || "header".equals(parameter.getIn()) ? "simple" : "form";
+	}
+
+	private static boolean isExploded(Parameter parameter) {
+		return parameter.getExplode() == null ? "form".equals(styleOf(parameter)) : Boolean.parseBoolean(parameter.getExplode());
+	}
+
+	/** The attribute explode has no effect on a single value. */
+	private static boolean isSingleValue(Parameter parameter) {
+		return parameter.getSchema() != null && SINGLE_VALUES.contains(String.valueOf(parameter.getSchema().getType()));
 	}
 
 	private static void checkRequestBody(ObjectDiff operationDiff) {
@@ -94,11 +140,15 @@ public class HttpOperationCompatibilityCheck {
 			} else {
 				checkRequired(headerDiff.getObjectDiff(), ApiCompatibilityChange.RESPONSE_HEADER_BECAME_REQUIRED, ApiCompatibilityChange.RESPONSE_HEADER_BECAME_OPTIONAL);
 				checkSchema(headerDiff.getObjectDiff(), Usage.RESPONSE);
+				StringDiff explodeDiff = headerDiff.getObjectDiff().getStringDiffs().get("explode");
+				if (explodeDiff != null && Boolean.parseBoolean(explodeDiff.getOldValue()) != Boolean.parseBoolean(explodeDiff.getNewValue())) {
+					explodeDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_HEADER_SERIALIZATION_CHANGED);
+				}
 			}
 		}
 	}
 
-	private static void checkContent(ObjectDiff diff, Usage usage) {
+	static void checkContent(ObjectDiff diff, Usage usage) {
 		MapDiff contentDiff = diff.getMapDiffs().get("content");
 		if (contentDiff == null) {
 			return;
@@ -114,17 +164,14 @@ public class HttpOperationCompatibilityCheck {
 		}
 	}
 
-	private static void checkSchema(ObjectDiff diff, Usage usage) {
+	static void checkSchema(ObjectDiff diff, Usage usage) {
 		ObjectDiff schemaDiff = diff.getObjectDiffs().get("schema");
 		if (schemaDiff != null) {
 			SchemaCompatibilityCheck.check(schemaDiff, usage);
 		}
 	}
 
-	private static void checkRequired(ObjectDiff diff, ApiCompatibilityChange becameRequired, ApiCompatibilityChange becameOptional) {
-		BooleanDiff requiredDiff = diff.getBooleanDiffs().get("required");
-		if (requiredDiff != null && requiredDiff.getChangeStatus() == ChangeStatus.CHANGED) {
-			requiredDiff.addCompatibilityChange(requiredDiff.isNewValue() ? becameRequired : becameOptional);
-		}
+	static void checkRequired(ObjectDiff diff, ApiCompatibilityChange becameRequired, ApiCompatibilityChange becameOptional) {
+		SchemaCompatibilityCheck.checkFlag(diff, "required", becameRequired, becameOptional);
 	}
 }
