@@ -3,7 +3,7 @@ Versions
 
 The following versions of jopenapicmp are available:
 
-1.0.0 (2026-12-29)
+1.0.0 (unreleased)
 ------------------
 * Recursive schemas are supported
 * Option `--fail-on-incompatible` and parameter `failOnIncompatible` of the maven plugin
