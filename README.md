@@ -372,13 +372,21 @@ Pull requests are welcome, but please follow these rules:
 ## Release
 
 This is the release procedure:
-* Describe the changes in `src/site/markdown/ReleaseNotes.md` below the heading `<version> (unreleased)` and push them.
+* Describe the changes in `src/site/markdown/ReleaseNotes.md` below the heading `<version> (unreleased)` and merge them into `main` with a pull request.
 * Run the release [Action](https://github.com/siom79/jopenapicmp/actions/workflows/release.yml) with the version to release. It
+    * creates the branch `release/<version>` from the selected branch, which has to be `main`,
     * updates the version in the `*.md` files and sets the release date in the release notes,
-    * creates the tag and sets the next snapshot version,
+    * creates the tag and sets the next snapshot version on this branch,
     * uploads the signed artifacts to the Central Portal,
-    * creates a draft of the GitHub release with the release notes and the jar file with all dependencies.
+    * creates a draft of the GitHub release with the release notes and the jar file with all dependencies,
+    * creates a pull request from the release branch to `main`.
 * Login to the [Central Portal](https://central.sonatype.com/publishing/deployments), check the uploaded artifacts and publish them.
 * Publish the draft of the [GitHub release](https://github.com/siom79/jopenapicmp/releases).
+* Merge the pull request with "Create a merge commit" and delete the release branch. Do not squash or rebase it: the tag has to be
+  reachable from `main`, as the next release determines the last version from it.
 * Update maven site report with [Action](https://github.com/siom79/jopenapicmp/actions/workflows/mvn-site.yml).
   Select the tag of the release under "Use workflow from", otherwise the site is built from `main` with the next snapshot version.
+
+If the release fails or is not to be published, drop the deployment in the Central Portal and delete the draft of the GitHub release,
+the pull request, the branch `release/<version>` and the tag `jopenapicmp-base-<version>`, as far as they exist. `main` is unchanged,
+so the action can be run again.

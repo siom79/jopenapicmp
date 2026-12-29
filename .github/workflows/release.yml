@@ -10,12 +10,15 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   release:
 
     name: Release to Maven Central
     runs-on: ubuntu-latest
+    env:
+      RELEASE_BRANCH: release/${{ inputs.release-version }}
 
     steps:
       - name: Check credentials of Central Portal
@@ -54,6 +57,9 @@ jobs:
           git config user.name '${{ github.actor }}'
           git config user.email '${{ github.actor }}@users.noreply.github.com'
 
+      - name: Create release branch
+        run: git switch -c "$RELEASE_BRANCH" # main is protected and accepts only pull requests
+
       - name: Update versions and release notes
         run: python3 release.py --release-version "$RELEASE_VERSION"
         env:
@@ -77,6 +83,14 @@ jobs:
           gh release create "jopenapicmp-base-$RELEASE_VERSION" \
             "target/checkout/jopenapicmp/target/jopenapicmp-$RELEASE_VERSION-jar-with-dependencies.jar" \
             --draft --verify-tag --title "$RELEASE_VERSION" --notes-file target/github-release-notes.md
+        env:
+          RELEASE_VERSION: ${{ inputs.release-version }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create pull request
+        run: |
+          gh pr create --base main --head "$RELEASE_BRANCH" --title "Release $RELEASE_VERSION" \
+            --body "Merge this with a merge commit after the release has been published. Squashing or rebasing would detach the release tag from \`main\`, and the next release determines the last version from it."
         env:
           RELEASE_VERSION: ${{ inputs.release-version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
