@@ -57,7 +57,7 @@
                 <extensions>true</extensions>
                 <configuration>
                     <publishingServerId>central</publishingServerId>
-                    <!-- false: the release has to be published manually on https://central.sonatype.com/publishing/deployments -->
+                    <!-- false: the release has to be published manually on https://central.sonatype.com/publishing -->
                     <autoPublish>false</autoPublish>
                     <waitUntil>validated</waitUntil>
                 </configuration>

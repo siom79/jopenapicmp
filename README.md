@@ -380,7 +380,7 @@ This is the release procedure:
     * uploads the signed artifacts to the Central Portal,
     * creates a draft of the GitHub release with the release notes and the jar file with all dependencies,
     * creates a pull request from the release branch to `main`.
-* Login to the [Central Portal](https://central.sonatype.com/publishing/deployments), check the uploaded artifacts and publish them.
+* Login to the [Central Portal](https://central.sonatype.com/publishing), check the uploaded artifacts and publish them.
 * Publish the draft of the [GitHub release](https://github.com/siom79/jopenapicmp/releases).
 * Merge the pull request with "Create a merge commit" and delete the release branch. Do not squash or rebase it: the tag has to be
   reachable from `main`, as the next release determines the last version from it.
