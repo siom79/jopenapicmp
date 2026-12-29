@@ -416,6 +416,70 @@ class PathCompatibilityCheckTest {
 		assertThat(changes(request(a), request("{type: string, enum: [b, c]}"))).containsExactly(SCHEMA_CONST_CHANGED);
 	}
 
+	@Test
+	void parametersWithSameNameAreMatchedByLocation() {
+		String inPath = "{name: id, in: path, required: true, schema: {type: string}}";
+		String inQuery = "{name: id, in: query, schema: {type: integer}}";
+		String both = get("parameters: [" + inPath + ", " + inQuery + "]");
+		String swapped = get("parameters: [" + inQuery + ", " + inPath + "]");
+		String onlyPath = get("parameters: [" + inPath + "]");
+		assertThat(changes(both, swapped)).isEmpty();
+		assertThat(changes(onlyPath, swapped)).containsExactly(PARAMETER_ADDED);
+		assertThat(changes(swapped, onlyPath)).containsExactly(PARAMETER_REMOVED);
+	}
+
+	@Test
+	void propertiesMovedBetweenSchemaAndAllOf() {
+		String flat = "{required: [id], properties: {id: {type: string, maxLength: 5}, n: {type: string}}}";
+		String composed = "{properties: {n: {type: string}}, allOf: [{required: [id], properties: {id: {type: string, maxLength: %s}}}%s]}";
+		String same = String.format(composed, 5, "");
+		assertThat(changes(request(flat), request(same))).isEmpty();
+		assertThat(changes(request(same), request(flat))).isEmpty();
+		assertThat(changes(response(flat), response(same))).isEmpty();
+		assertThat(changes(response(same), response(flat))).isEmpty();
+		// other elements of allOf exist in both versions
+		String other = "{allOf: [{title: a, properties: {n: {type: string}%s}}, {title: b, properties: {m: {type: string}%s}}]}";
+		String id = ", id: {type: string}";
+		assertThat(changes(response(String.format(other, id, "")), response(String.format(other, "", id)))).isEmpty();
+		// the moved property itself differs
+		assertThat(changes(request(flat), request(String.format(composed, 3, "")))).containsExactly(SCHEMA_MAX_LENGTH_DECREASED);
+		assertThat(changes(request(String.format(composed, 5, "")), request(flat.replace("5", "3")))).containsExactly(SCHEMA_MAX_LENGTH_DECREASED);
+	}
+
+	@Test
+	void movedPropertyOfRecursiveSchema() {
+		String api = request("{$ref: '#/components/schemas/N'}") + "components: {schemas: {N: %s}}\n";
+		String properties = "properties: {next: {$ref: '#/components/schemas/N'}, v: {type: string, maxLength: %s}}";
+		String flat = String.format(api, "{" + String.format(properties, 5) + "}");
+		assertThat(changes(flat, String.format(api, "{allOf: [{" + String.format(properties, 5) + "}]}"))).isEmpty();
+		assertThat(changes(flat, String.format(api, "{allOf: [{" + String.format(properties, 3) + "}]}"))).containsExactly(SCHEMA_MAX_LENGTH_DECREASED);
+	}
+
+	@Test
+	void newAndRemovedPropertiesWithRestrictedAccess() {
+		String none = "{properties: {n: {type: string}}}";
+		String property = "{required: [id], properties: {n: {type: string}, id: {type: string, %s: true}}}";
+		String readOnly = String.format(property, "readOnly");
+		String writeOnly = String.format(property, "writeOnly");
+		assertThat(changes(request(none), request(readOnly))).containsExactly(SCHEMA_PROPERTY_ADDED);
+		assertThat(changes(request(none), request(writeOnly))).containsExactlyInAnyOrder(SCHEMA_PROPERTY_ADDED, SCHEMA_PROPERTY_REQUIRED_ADDED);
+		assertThat(changes(response(writeOnly), response(none))).containsExactly(SCHEMA_PROPERTY_REMOVED);
+		assertThat(changes(response(readOnly), response(none))).containsExactlyInAnyOrder(RESPONSE_PROPERTY_REMOVED, RESPONSE_PROPERTY_REQUIRED_REMOVED);
+		// the same within a new element of allOf
+		assertThat(changes(request("{allOf: [" + none + "]}"), request("{allOf: [" + none + ", " + readOnly + "]}"))).containsExactly(SCHEMA_PROPERTY_ADDED);
+	}
+
+	@Test
+	void recursiveSchemaIsRatedIfItIsAlsoUsedAtAPlaceThatIsNotRated() {
+		for (String unrated : new String[]{"patternProperties: {x: %s}", "not: %s"}) {
+			String reference = "{$ref: '#/components/schemas/M'}";
+			String api = request("{$ref: '#/components/schemas/N'}") + "components: {schemas: {"
+				+ "N: {properties: {a: {" + String.format(unrated, reference) + "}, b: " + reference + "}}, "
+				+ "M: {properties: {m: {type: string, maxLength: %s}, back: {$ref: '#/components/schemas/N'}}}}}\n";
+			assertThat(changes(String.format(api, 9), String.format(api, 3))).as(unrated).containsExactly(SCHEMA_MAX_LENGTH_DECREASED);
+		}
+	}
+
 	private static String path(String path, String item) {
 		return "openapi: 3.0.0\npaths:\n  " + path + ": " + item + "\n";
 	}

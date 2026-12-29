@@ -1,6 +1,7 @@
 package jopenapicmp.cmp.compat;
 
 import jopenapicmp.cmp.ApiCompatibilityChange;
+import jopenapicmp.cmp.ApiCompatibilityCheck;
 import jopenapicmp.cmp.ChangeStatus;
 import jopenapicmp.cmp.diff.*;
 import jopenapicmp.model.BooleanSchema;
@@ -9,8 +10,10 @@ import jopenapicmp.model.Reference;
 import jopenapicmp.model.openapi.Schema;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -39,9 +42,13 @@ public class SchemaCompatibilityCheck {
 	}
 
 	public static void check(ObjectDiff schemaDiff, Usage usage) {
+		check(schemaDiff, usage, new Scope(schemaDiff, new HashSet<>()));
+	}
+
+	private static void check(ObjectDiff schemaDiff, Usage usage, Scope scope) {
 		checkType(schemaDiff, usage);
-		checkProperties(schemaDiff, usage);
-		checkRequired(schemaDiff, usage);
+		checkProperties(schemaDiff, usage, scope);
+		checkRequired(schemaDiff, usage, scope);
 		checkValues(schemaDiff, usage);
 		checkPattern(schemaDiff, usage);
 		checkFormat(schemaDiff, usage);
@@ -71,34 +78,34 @@ public class SchemaCompatibilityCheck {
 			select(usage, ApiCompatibilityChange.SCHEMA_MAX_PROPERTIES_DECREASED, ApiCompatibilityChange.RESPONSE_MAX_PROPERTIES_DECREASED));
 		checkUniqueItems(schemaDiff, usage);
 		checkMultipleOf(schemaDiff, usage);
-		checkAdditionalProperties(schemaDiff, usage);
+		checkAdditionalProperties(schemaDiff, usage, scope);
 		checkDiscriminator(schemaDiff);
-		checkAlternatives(schemaDiff, "oneOf", usage);
-		checkAlternatives(schemaDiff, "anyOf", usage);
-		checkItems(schemaDiff, usage);
-		checkAllOf(schemaDiff, usage);
+		checkAlternatives(schemaDiff, "oneOf", usage, scope);
+		checkAlternatives(schemaDiff, "anyOf", usage, scope);
+		checkItems(schemaDiff, usage, scope);
+		checkAllOf(schemaDiff, usage, scope);
 	}
 
 	private static ApiCompatibilityChange select(Usage usage, ApiCompatibilityChange change, ApiCompatibilityChange responseChange) {
 		return usage == Usage.RESPONSE ? responseChange : change;
 	}
 
-	private static void checkItems(ObjectDiff schemaDiff, Usage usage) {
+	private static void checkItems(ObjectDiff schemaDiff, Usage usage, Scope scope) {
 		ObjectDiff itemsDiff = schemaDiff.getObjectDiffs().get("items");
 		if (itemsDiff != null) {
-			check(itemsDiff, usage);
+			check(itemsDiff, usage, scope.of(itemsDiff));
 		}
 		ListDiff prefixItemsDiff = schemaDiff.getListDiffs().get("prefixItems");
 		if (prefixItemsDiff != null) {
 			for (ListDiff.ListDiffEntry<?> listDiffEntry : prefixItemsDiff.getListDiffsEntries()) {
 				if (listDiffEntry.getObjectDiff() != null) {
-					check(listDiffEntry.getObjectDiff(), usage);
+					check(listDiffEntry.getObjectDiff(), usage, scope.of(listDiffEntry.getObjectDiff()));
 				}
 			}
 		}
 	}
 
-	private static void checkAllOf(ObjectDiff schemaDiff, Usage usage) {
+	private static void checkAllOf(ObjectDiff schemaDiff, Usage usage, Scope scope) {
 		ListDiff allOfDiff = schemaDiff.getListDiffs().get("allOf");
 		if (allOfDiff == null) {
 			return;
@@ -106,36 +113,81 @@ public class SchemaCompatibilityCheck {
 		if (allOfDiff.isEmpty() && isAddedOrRemoved(allOfDiff)) {
 			boolean added = allOfDiff.getChangeStatus() == ChangeStatus.ADDED;
 			for (Object member : added ? allOfDiff.getNewValue() : allOfDiff.getOldValue()) {
-				rateMember(schemaDiff, member, added, usage, allOfDiff);
+				rateMember(member, added, usage, scope, allOfDiff);
 			}
 		}
 		for (ListDiff.ListDiffEntry<?> listDiffEntry : allOfDiff.getListDiffsEntries()) {
 			if (listDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {
-				rateMember(schemaDiff, listDiffEntry.getNewValue(), true, usage, listDiffEntry);
+				rateMember(listDiffEntry.getNewValue(), true, usage, scope, listDiffEntry);
 			} else if (listDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {
-				rateMember(schemaDiff, listDiffEntry.getOldValue(), false, usage, listDiffEntry);
+				rateMember(listDiffEntry.getOldValue(), false, usage, scope, listDiffEntry);
 			} else if (listDiffEntry.getObjectDiff() != null) {
-				check(listDiffEntry.getObjectDiff(), usage);
+				// the elements describe the same object, hence properties can be moved between them
+				check(listDiffEntry.getObjectDiff(), usage, scope);
 			}
 		}
 	}
 
-	/**
-	 * Rates the properties of an element of allOf that exists in one version only. Properties that are defined at another
-	 * place of the schema in the other version are not new or removed.
-	 */
-	private static void rateMember(ObjectDiff schemaDiff, Object member, boolean added, Usage usage, HasCompatibilityChanges diff) {
-		ObjectProperties other = new ObjectProperties(added ? schemaDiff.getOldValue() : schemaDiff.getNewValue());
+	/** Rates the properties of an element of allOf that exists in one version only. */
+	private static void rateMember(Object member, boolean added, Usage usage, Scope scope, HasCompatibilityChanges diff) {
 		ObjectProperties own = new ObjectProperties(member);
-		if (!other.names.containsAll(own.names)) {
-			addOnce(diff, added ? ApiCompatibilityChange.SCHEMA_PROPERTY_ADDED
-				: select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REMOVED));
+		for (String property : own.definitions.keySet()) {
+			if (added) {
+				rateAdded(property, scope, diff);
+			} else {
+				rateRemoved(property, usage, scope, diff);
+			}
 		}
-		if (!other.required.containsAll(own.required)) {
-			addOnce(diff, added
-				? select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_ADDED)
-				: select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_REMOVED));
+		for (String property : own.required) {
+			rateRequired(property, added, usage, scope, diff);
 		}
+	}
+
+	/** A property that is defined at another place of the object in the old version is not new. */
+	private static void rateAdded(String property, Scope scope, HasCompatibilityChanges diff) {
+		if (!scope.oldProperties.contains(property)) {
+			addOnce(diff, ApiCompatibilityChange.SCHEMA_PROPERTY_ADDED);
+		}
+	}
+
+	/** A property that is defined at another place of the object in the new version is not removed, but it can differ. */
+	private static void rateRemoved(String property, Usage usage, Scope scope, HasCompatibilityChanges diff) {
+		if (scope.newProperties.contains(property)) {
+			rateMoved(property, usage, scope, diff);
+		} else if (scope.oldProperties.isExcluded(property, usage)) {
+			// has not been part of the data before
+			addOnce(diff, ApiCompatibilityChange.SCHEMA_PROPERTY_REMOVED);
+		} else {
+			addOnce(diff, select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REMOVED));
+		}
+	}
+
+	private static void rateMoved(String property, Usage usage, Scope scope, HasCompatibilityChanges diff) {
+		List<Model> oldDefinitions = scope.oldProperties.definitions.get(property);
+		List<Model> newDefinitions = scope.newProperties.definitions.get(property);
+		if (oldDefinitions.size() != 1 || newDefinitions.size() != 1) {
+			// it is unknown which of the definitions belong together
+			return;
+		}
+		Model oldDefinition = oldDefinitions.get(0);
+		Model newDefinition = newDefinitions.get(0);
+		if (scope.moved.add(Arrays.asList(oldDefinition, newDefinition))) {
+			ObjectDiff propertyDiff = ObjectDiff.compare(oldDefinition.getClass(), oldDefinition, newDefinition);
+			check(propertyDiff, usage, scope.of(propertyDiff));
+			checkAccess(property, propertyDiff, usage, scope);
+			ApiCompatibilityCheck.findChanges(propertyDiff).forEach(change -> addOnce(diff, change));
+		}
+	}
+
+	private static void rateRequired(String property, boolean added, Usage usage, Scope scope, HasCompatibilityChanges diff) {
+		ObjectProperties own = added ? scope.newProperties : scope.oldProperties;
+		ObjectProperties other = added ? scope.oldProperties : scope.newProperties;
+		if (!own.required.contains(property) || other.required.contains(property) || own.isExcluded(property, usage)) {
+			return;
+		}
+		addOnce(diff, added
+			? select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_ADDED)
+			: select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_REMOVED));
 	}
 
 	private static void addOnce(HasCompatibilityChanges diff, ApiCompatibilityChange change) {
@@ -144,14 +196,46 @@ public class SchemaCompatibilityCheck {
 		}
 	}
 
+	/** The object a schema belongs to: a schema and the elements of its allOf describe the same object. */
+	private static class Scope {
+		private final ObjectProperties oldProperties;
+		private final ObjectProperties newProperties;
+		/** the definitions of moved properties that have been compared, a recursive schema can contain itself */
+		private final Set<List<Model>> moved;
+
+		Scope(ObjectDiff schemaDiff, Set<List<Model>> moved) {
+			this.oldProperties = new ObjectProperties(schemaDiff.getOldValue());
+			this.newProperties = new ObjectProperties(schemaDiff.getNewValue());
+			this.moved = moved;
+		}
+
+		/** Returns the scope of another object that is part of this one. */
+		Scope of(ObjectDiff schemaDiff) {
+			return new Scope(schemaDiff, moved);
+		}
+	}
+
 	/** The properties of a schema including those of the elements of allOf. */
 	private static class ObjectProperties {
-		private final Set<String> names = new HashSet<>();
+		private final Map<String, List<Model>> definitions = new HashMap<>();
 		private final Set<String> required = new HashSet<>();
 		private final Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
 
 		ObjectProperties(Object schema) {
 			add(schema);
+		}
+
+		boolean contains(String property) {
+			return definitions.containsKey(property);
+		}
+
+		/** Properties that are only read are not part of requests, those that are only written are not part of responses. */
+		boolean isExcluded(String property, Usage usage) {
+			return definitions.getOrDefault(property, Collections.emptyList()).stream()
+				.flatMap(definition -> Stream.of(definition, Reference.contentOf(definition)))
+				.filter(Schema.class::isInstance)
+				.map(Schema.class::cast)
+				.anyMatch(schema -> usage == Usage.REQUEST && schema.isReadOnly() || usage == Usage.RESPONSE && schema.isWriteOnly());
 		}
 
 		private void add(Object element) {
@@ -168,9 +252,13 @@ public class SchemaCompatibilityCheck {
 			}
 		}
 
-		private void add(Map<String, ?> properties, List<String> requiredProperties, List<?> allOf) {
+		private void add(Map<String, ? extends Model> properties, List<String> requiredProperties, List<?> allOf) {
 			if (properties != null) {
-				names.addAll(properties.keySet());
+				properties.forEach((name, definition) -> {
+					if (definition != null) {
+						definitions.computeIfAbsent(name, k -> new ArrayList<>()).add(definition);
+					}
+				});
 			}
 			if (requiredProperties != null) {
 				required.addAll(requiredProperties);
@@ -181,62 +269,50 @@ public class SchemaCompatibilityCheck {
 		}
 	}
 
-	private static void checkRequired(ObjectDiff schemaDiff, Usage usage) {
+	private static void checkRequired(ObjectDiff schemaDiff, Usage usage, Scope scope) {
 		ListDiff requiredDiff = schemaDiff.getListDiffs().get("required");
 		if (requiredDiff != null) {
 			for (ListDiff.ListDiffEntry<?> listDiffEntry : requiredDiff.getListDiffsEntries()) {
-				ChangeStatus changeStatus = listDiffEntry.getChangeStatus();
-				switch (changeStatus) {
-					case ADDED:
-						listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_ADDED));
-						break;
-					case REMOVED:
-						listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_REMOVED));
-						break;
+				if (listDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {
+					rateRequired((String) listDiffEntry.getNewValue(), true, usage, scope, listDiffEntry);
+				} else if (listDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {
+					rateRequired((String) listDiffEntry.getOldValue(), false, usage, scope, listDiffEntry);
 				}
 			}
 		}
 	}
 
-	private static void checkProperties(ObjectDiff schemaDiff, Usage usage) {
+	private static void checkProperties(ObjectDiff schemaDiff, Usage usage, Scope scope) {
 		MapDiff propertiesDiff = schemaDiff.getMapDiffs().get("properties");
 		if (propertiesDiff != null) {
 			for (Map.Entry<String, MapDiff.MapDiffEntry> mapEntry : propertiesDiff.getMapDiffEntries().entrySet()) {
+				String property = mapEntry.getKey();
 				MapDiff.MapDiffEntry mapDiffEntry = mapEntry.getValue();
 				if (mapDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {
-					mapDiffEntry.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_PROPERTY_ADDED);
-					if (isRequiredAdded(schemaDiff, mapEntry.getKey())) {
-						mapDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_ADDED));
-					}
+					rateAdded(property, scope, mapDiffEntry);
+					rateRequired(property, true, usage, scope, mapDiffEntry);
 				} else if (mapDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {
-					mapDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REMOVED));
+					rateRemoved(property, usage, scope, mapDiffEntry);
 				} else {
-					check(mapDiffEntry.getObjectDiff(), usage);
-					checkAccess(schemaDiff, mapEntry.getKey(), mapDiffEntry.getObjectDiff(), usage);
+					check(mapDiffEntry.getObjectDiff(), usage, scope.of(mapDiffEntry.getObjectDiff()));
+					checkAccess(property, mapDiffEntry.getObjectDiff(), usage, scope);
 				}
 			}
 		}
 	}
 
 	/** Properties that are only read are not part of requests, those that are only written are not part of responses. */
-	private static void checkAccess(ObjectDiff schemaDiff, String property, ObjectDiff propertyDiff, Usage usage) {
+	private static void checkAccess(String property, ObjectDiff propertyDiff, Usage usage, Scope scope) {
 		if (usage == Usage.REQUEST) {
 			checkFlag(propertyDiff, "readOnly", ApiCompatibilityChange.SCHEMA_PROPERTY_READ_ONLY_ADDED, ApiCompatibilityChange.SCHEMA_PROPERTY_READ_ONLY_REMOVED);
 			BooleanDiff readOnlyDiff = propertyDiff.getBooleanDiffs().get("readOnly");
-			ListDiff requiredDiff = schemaDiff.getListDiffs().get("required");
-			boolean required = requiredDiff != null && requiredDiff.getNewValue() != null && requiredDiff.getNewValue().contains(property);
+			boolean required = scope.newProperties.required.contains(property);
 			if (required && readOnlyDiff != null && readOnlyDiff.isOldValue() && !readOnlyDiff.isNewValue()) {
 				readOnlyDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED);
 			}
 		} else if (usage == Usage.RESPONSE) {
 			checkFlag(propertyDiff, "writeOnly", ApiCompatibilityChange.RESPONSE_PROPERTY_WRITE_ONLY_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_WRITE_ONLY_REMOVED);
 		}
-	}
-
-	private static boolean isRequiredAdded(ObjectDiff schemaDiff, String property) {
-		ListDiff requiredDiff = schemaDiff.getListDiffs().get("required");
-		ListDiff.ListDiffEntry<String> requiredEntry = requiredDiff == null ? null : requiredDiff.getListDiffEntryByName(property);
-		return requiredEntry != null && requiredEntry.getChangeStatus() == ChangeStatus.ADDED;
 	}
 
 	private static void checkType(ObjectDiff schemaDiff, Usage usage) {
@@ -441,7 +517,7 @@ public class SchemaCompatibilityCheck {
 	}
 
 	/** Additional properties of any type are allowed if the attribute is missing. */
-	private static void checkAdditionalProperties(ObjectDiff schemaDiff, Usage usage) {
+	private static void checkAdditionalProperties(ObjectDiff schemaDiff, Usage usage, Scope scope) {
 		ObjectDiff diff = schemaDiff.getObjectDiffs().get("additionalProperties");
 		if (diff == null) {
 			return;
@@ -460,7 +536,7 @@ public class SchemaCompatibilityCheck {
 		} else if (newForbidden || oldUnrestricted) {
 			diff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ADDITIONAL_PROPERTIES_RESTRICTED, ApiCompatibilityChange.RESPONSE_ADDITIONAL_PROPERTIES_RESTRICTED));
 		} else {
-			check(diff, usage);
+			check(diff, usage, scope.of(diff));
 		}
 	}
 
@@ -537,7 +613,7 @@ public class SchemaCompatibilityCheck {
 	}
 
 	/** @param name oneOf or anyOf */
-	private static void checkAlternatives(ObjectDiff schemaDiff, String name, Usage usage) {
+	private static void checkAlternatives(ObjectDiff schemaDiff, String name, Usage usage, Scope scope) {
 		ListDiff listDiff = schemaDiff.getListDiffs().get(name);
 		if (listDiff == null) {
 			return;
@@ -552,7 +628,7 @@ public class SchemaCompatibilityCheck {
 			} else if (listDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {
 				listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ALTERNATIVE_REMOVED, ApiCompatibilityChange.RESPONSE_ALTERNATIVE_REMOVED));
 			} else if (listDiffEntry.getObjectDiff() != null) {
-				check(listDiffEntry.getObjectDiff(), usage);
+				check(listDiffEntry.getObjectDiff(), usage, scope.of(listDiffEntry.getObjectDiff()));
 			}
 		}
 	}

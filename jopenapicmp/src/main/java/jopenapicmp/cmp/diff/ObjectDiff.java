@@ -28,6 +28,9 @@ public class ObjectDiff implements DiffModel, HasCompatibilityChanges {
     /** the elements of these lists are alternatives, hence different references must not be compared with each other */
     private static final Set<String> ALTERNATIVES = Set.of("oneOf", "anyOf");
 
+    /** attributes of a schema whose content is not considered by the compatibility check */
+    private static final Set<String> UNRATED = Set.of("not", "patternProperties");
+
     private Class<? extends Model> type;
     private Model oldValue;
     private Model newValue;
@@ -135,6 +138,10 @@ public class ObjectDiff implements DiffModel, HasCompatibilityChanges {
 			field.setAccessible(true);
 			Class<?> fieldType = field.getType();
 			String fieldName = field.getName();
+			boolean unrated = UNRATED.contains(fieldName);
+			if (unrated) {
+				context.enterUnrated();
+			}
 			if (String.class.isAssignableFrom(fieldType)) {
 				compareString((Model) oldObj, (Model) newObj, objectDiff, field, fieldName);
 			} else if (Model.class.isAssignableFrom(fieldType)) {
@@ -149,6 +156,9 @@ public class ObjectDiff implements DiffModel, HasCompatibilityChanges {
 				objectDiff.numberDiffs.put(fieldName, NumberDiff.compare((Model) oldObj, (Model) newObj, (BigDecimal) field.get(oldObj), (BigDecimal) field.get(newObj)));
 			} else if (fieldType == boolean.class) {
 				objectDiff.booleanDiffs.put(fieldName, BooleanDiff.compare(field.getBoolean(oldObj), field.getBoolean(newObj)));
+			}
+			if (unrated) {
+				context.leaveUnrated();
 			}
 		}
 	}

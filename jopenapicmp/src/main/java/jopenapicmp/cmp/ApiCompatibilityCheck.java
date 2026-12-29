@@ -24,9 +24,15 @@ public class ApiCompatibilityCheck {
 	 * @param objectDiff the result of {@link #check(ObjectDiff)}
 	 */
 	public static Set<ApiCompatibilityChange> findBackwardIncompatibleChanges(ObjectDiff objectDiff) {
+		Set<ApiCompatibilityChange> changes = findChanges(objectDiff);
+		changes.removeIf(ApiCompatibilityChange::isBackwardCompatible);
+		return changes;
+	}
+
+	/** Returns the changes of the object and all its parts. */
+	public static Set<ApiCompatibilityChange> findChanges(ObjectDiff objectDiff) {
 		Set<ApiCompatibilityChange> changes = EnumSet.noneOf(ApiCompatibilityChange.class);
 		collect(objectDiff, changes);
-		changes.removeIf(ApiCompatibilityChange::isBackwardCompatible);
 		return changes;
 	}
 

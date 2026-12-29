@@ -4,7 +4,7 @@ jopenapicmp is a tool to compare two versions of an [OpenAPI](https://swagger.io
 an [asyncapi](https://www.asyncapi.com/) specification:
 
 ```bash
-java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml
+java -jar jopenapicmp/target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml
 ```
 A read-to-use jar file with all dependencies can be downloaded from the Maven Central Repository [here](https://repo1.maven.org/maven2/io/github/siom79/jopenapicmp/jopenapicmp/0.0.5/jopenapicmp-0.0.5-jar-with-dependencies.jar).
 
@@ -95,7 +95,7 @@ To use the tool you can clone the repository, build the tool and run it:
 git clone https://github.com/siom79/jopenapicmp.git
 cd jopenapicmp
 mvn package
-java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml
+java -jar jopenapicmp/target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml
 ```
 
 Sample output (old values and incompatibilities are printed as comment):
@@ -170,7 +170,7 @@ channels: # ===
 The option `--html-file` additionally writes a report as a single HTML file without external dependencies:
 
 ```bash
-java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml --html-file report.html
+java -jar jopenapicmp/target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml --html-file report.html
 ```
 
 It contains a section for each changed operation or channel with search, filters and a light and a dark theme. Changes of
@@ -190,7 +190,7 @@ The maven plugin writes the report to `target/jopenapicmp.html`. Set the paramet
 | 2 | error, e.g. a file cannot be read or an argument is unknown |
 
 ```bash
-java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml --fail-on-incompatible
+java -jar jopenapicmp/target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml --fail-on-incompatible
 ```
 
 Set the parameter `failOnIncompatible` (property `jopenapicmp.failOnIncompatible`) of the maven plugin to `true` to let the

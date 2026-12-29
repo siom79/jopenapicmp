@@ -114,7 +114,7 @@ public class ListDiff implements DiffModel, HasCompatibilityChanges {
 
     /**
      * Elements are matched by their reference, id (see {@link ListId}), name or title. Elements without such a value
-     * are matched in the order of their appearance.
+     * are matched in the order of their appearance. Parameters are preferably matched by their name and location.
      */
     private static void compareListsModel(List oldList, List newList, ListDiff listDiff, boolean alternatives, ComparisonContext context) {
         Field idField = getIdField(oldList.get(0).getClass(), oldList, newList);
@@ -122,6 +122,14 @@ public class ListDiff implements DiffModel, HasCompatibilityChanges {
         Map<Object, Object> matches = new IdentityHashMap<>();
         for (Object o : oldList) {
             match(o, unmatchedNew, matches, n -> referenceOf(o) != null && referenceOf(o).equals(referenceOf(n)));
+        }
+        // the name of a parameter is only unique together with its location
+        for (Object o : oldList) {
+            if (!matches.containsKey(o) && o instanceof Parameter) {
+                Object id = getOldId(idField, o, context);
+                match(o, unmatchedNew, matches, n -> Objects.equals(id, getId(idField, n))
+                    && Objects.equals(((Parameter) o).getIn(), ((Parameter) n).getIn()));
+            }
         }
         for (Object o : oldList) {
             if (!matches.containsKey(o)) {
