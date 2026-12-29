@@ -12,13 +12,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Getter
-<span class="pc" id="L15">@Setter</span>
-<span class="nc" id="L16">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L17">public class IntegerDiff implements DiffModel, HasCompatibilityChanges {</span>
-<span class="nc" id="L18">	private Model oldModel;</span>
-<span class="nc" id="L19">	private Model newModel;</span>
-<span class="fc" id="L20">	private Integer oldValue;</span>
-<span class="fc" id="L21">	private Integer newValue;</span>
+	private Model oldModel;
+	private Model newModel;
+	private Integer oldValue;
+	private Integer newValue;
 <span class="fc" id="L22">	private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
 <span class="fc" id="L23">	private List&lt;ApiCompatibilityChange&gt; apiCompatibilityChanges = new ArrayList&lt;&gt;();</span>
 
@@ -32,11 +32,11 @@ import java.util.List;
 <span class="fc" id="L32">			integerDiff.setChangeStatus(ChangeStatus.UNCHANGED);</span>
 <span class="fc bfc" id="L33" title="All 2 branches covered.">		} else if (oldValue == null) {</span>
 <span class="fc" id="L34">			integerDiff.setChangeStatus(ChangeStatus.ADDED);</span>
-<span class="pc bpc" id="L35" title="1 of 2 branches missed.">		} else if (newValue == null) {</span>
-<span class="nc" id="L36">			integerDiff.setChangeStatus(ChangeStatus.REMOVED);</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">		} else if (newValue == null) {</span>
+<span class="fc" id="L36">			integerDiff.setChangeStatus(ChangeStatus.REMOVED);</span>
 		} else {
-<span class="pc bpc" id="L38" title="1 of 2 branches missed.">			if (oldValue.equals(newValue)) {</span>
-<span class="nc" id="L39">				integerDiff.setChangeStatus(ChangeStatus.UNCHANGED);</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">			if (oldValue.equals(newValue)) {</span>
+<span class="fc" id="L39">				integerDiff.setChangeStatus(ChangeStatus.UNCHANGED);</span>
 			} else {
 <span class="fc" id="L41">				integerDiff.setChangeStatus(ChangeStatus.CHANGED);</span>
 			}

@@ -6,33 +6,33 @@ import jopenapicmp.config.Config;
 import java.util.Stack;
 
 <span class="fc" id="L8">public class CliParser {</span>
+    public static final String USAGE = &quot;Usage: [-o &lt;path&gt; | --old &lt;path&gt;] [-n &lt;path&gt; | --new &lt;path&gt;] [--html-file &lt;path&gt;] [--fail-on-incompatible]\n&quot; +
+        &quot;Exit codes: 0 = success, 1 = backward incompatible changes (only with --fail-on-incompatible), 2 = error&quot;;
 
     public Config parse(String[] args) {
-<span class="fc" id="L11">        Config config = new Config();</span>
-<span class="fc" id="L12">        Stack&lt;String&gt; argStack = toStack(args);</span>
-<span class="fc bfc" id="L13" title="All 2 branches covered.">        while (!argStack.empty()) {</span>
-<span class="fc" id="L14">            String arg = argStack.pop();</span>
-<span class="fc bfc" id="L15" title="All 4 branches covered.">            if (&quot;-o&quot;.equals(arg) || &quot;--old&quot;.equals(arg)) {</span>
-<span class="fc bfc" id="L16" title="All 2 branches covered.">                if (argStack.isEmpty()) {</span>
-<span class="fc" id="L17">                    throw new JAsyncApiCmpUserException(&quot;Missing argument for option -o/--old.&quot;);</span>
+<span class="fc" id="L13">        Config config = new Config();</span>
+<span class="fc" id="L14">        Stack&lt;String&gt; argStack = toStack(args);</span>
+<span class="fc bfc" id="L15" title="All 2 branches covered.">        while (!argStack.empty()) {</span>
+<span class="fc" id="L16">            String arg = argStack.pop();</span>
+<span class="fc bfc" id="L17" title="All 4 branches covered.">            if (&quot;-o&quot;.equals(arg) || &quot;--old&quot;.equals(arg)) {</span>
+<span class="fc bfc" id="L18" title="All 2 branches covered.">                if (argStack.isEmpty()) {</span>
+<span class="fc" id="L19">                    throw new JAsyncApiCmpUserException(&quot;Missing argument for option -o/--old.&quot;);</span>
                 }
-<span class="fc" id="L19">                String pop = argStack.pop();</span>
-<span class="fc bfc" id="L20" title="All 2 branches covered.">                if (pop.startsWith(&quot;-&quot;)) {</span>
-<span class="fc" id="L21">                    throw new JAsyncApiCmpUserException(&quot;Missing argument for option -o/--old.&quot;);</span>
+<span class="fc" id="L21">                String pop = argStack.pop();</span>
+<span class="fc bfc" id="L22" title="All 2 branches covered.">                if (pop.startsWith(&quot;-&quot;)) {</span>
+<span class="fc" id="L23">                    throw new JAsyncApiCmpUserException(&quot;Missing argument for option -o/--old.&quot;);</span>
                 }
-<span class="fc" id="L23">                config.setOldPath(pop);</span>
-            }
-<span class="fc bfc" id="L25" title="All 4 branches covered.">            if (&quot;-n&quot;.equals(arg) || &quot;--new&quot;.equals(arg)) {</span>
-<span class="fc bfc" id="L26" title="All 2 branches covered.">                if (argStack.isEmpty()) {</span>
-<span class="fc" id="L27">                    throw new JAsyncApiCmpUserException(&quot;Missing argument for option -n/--new.&quot;);</span>
+<span class="fc" id="L25">                config.setOldPath(pop);</span>
+<span class="fc bfc" id="L26" title="All 4 branches covered.">            } else if (&quot;-n&quot;.equals(arg) || &quot;--new&quot;.equals(arg)) {</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">                if (argStack.isEmpty()) {</span>
+<span class="fc" id="L28">                    throw new JAsyncApiCmpUserException(&quot;Missing argument for option -n/--new.&quot;);</span>
                 }
-<span class="fc" id="L29">                String pop = argStack.pop();</span>
-<span class="fc bfc" id="L30" title="All 2 branches covered.">                if (pop.startsWith(&quot;-&quot;)) {</span>
-<span class="fc" id="L31">                    throw new JAsyncApiCmpUserException(&quot;Missing argument for option -n/--new.&quot;);</span>
+<span class="fc" id="L30">                String pop = argStack.pop();</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">                if (pop.startsWith(&quot;-&quot;)) {</span>
+<span class="fc" id="L32">                    throw new JAsyncApiCmpUserException(&quot;Missing argument for option -n/--new.&quot;);</span>
                 }
-<span class="fc" id="L33">                config.setNewPath(pop);</span>
-            }
-<span class="fc bfc" id="L35" title="All 2 branches covered.">            if (&quot;--html-file&quot;.equals(arg)) {</span>
+<span class="fc" id="L34">                config.setNewPath(pop);</span>
+<span class="fc bfc" id="L35" title="All 2 branches covered.">            } else if (&quot;--html-file&quot;.equals(arg)) {</span>
 <span class="fc bfc" id="L36" title="All 2 branches covered.">                if (argStack.isEmpty()) {</span>
 <span class="fc" id="L37">                    throw new JAsyncApiCmpUserException(&quot;Missing argument for option --html-file.&quot;);</span>
                 }
@@ -41,21 +41,23 @@ import java.util.Stack;
 <span class="fc" id="L41">                    throw new JAsyncApiCmpUserException(&quot;Missing argument for option --html-file.&quot;);</span>
                 }
 <span class="fc" id="L43">                config.setHtmlFile(pop);</span>
+<span class="fc bfc" id="L44" title="All 2 branches covered.">            } else if (&quot;--fail-on-incompatible&quot;.equals(arg)) {</span>
+<span class="fc" id="L45">                config.setFailOnIncompatible(true);</span>
+<span class="pc bpc" id="L46" title="1 of 4 branches missed.">            } else if (&quot;-h&quot;.equals(arg) || &quot;--help&quot;.equals(arg)) {</span>
+<span class="fc" id="L47">                config.setHelp(true);</span>
+            } else {
+<span class="fc" id="L49">                throw new JAsyncApiCmpUserException(&quot;Unknown argument: &quot; + arg + &quot;. Try argument -h or --help.&quot;);</span>
             }
-<span class="pc bpc" id="L45" title="2 of 4 branches missed.">            if (&quot;-h&quot;.equals(arg) || &quot;--help&quot;.equals(arg)) {</span>
-<span class="nc" id="L46">                String message = &quot;Usage: [-o &lt;path&gt; | --old &lt;path&gt;] [-n &lt;path&gt; | --new &lt;path&gt;] [--html-file &lt;path&gt;]&quot;;</span>
-<span class="nc" id="L47">                throw new JAsyncApiCmpUserException(message);</span>
-            }
-<span class="fc" id="L49">        }</span>
-<span class="fc" id="L50">        return config;</span>
+<span class="fc" id="L51">        }</span>
+<span class="fc" id="L52">        return config;</span>
     }
 
     private static Stack&lt;String&gt; toStack(String[] args) {
-<span class="fc" id="L54">        Stack&lt;String&gt; argStack = new Stack&lt;&gt;();</span>
-<span class="fc bfc" id="L55" title="All 2 branches covered.">        for (int i = args.length - 1; i &gt;= 0; i--) {</span>
-<span class="fc" id="L56">            argStack.push(args[i]);</span>
+<span class="fc" id="L56">        Stack&lt;String&gt; argStack = new Stack&lt;&gt;();</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">        for (int i = args.length - 1; i &gt;= 0; i--) {</span>
+<span class="fc" id="L58">            argStack.push(args[i]);</span>
         }
-<span class="fc" id="L58">        return argStack;</span>
+<span class="fc" id="L60">        return argStack;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

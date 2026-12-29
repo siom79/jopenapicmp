@@ -6,15 +6,18 @@ import lombok.Setter;
 import lombok.ToString;
 
 @Getter
-<span class="pc" id="L9">@Setter</span>
-<span class="nc" id="L10">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L11">public class Parameter implements Model {</span>
-<span class="fc" id="L12">	private String name;</span>
-<span class="nc" id="L13">	private String location;</span>
-<span class="fc" id="L14">	private String in;</span>
-<span class="fc" id="L15">	private boolean required;</span>
-<span class="fc" id="L16">	private Schema schema;</span>
-<span class="fc" id="L17">	private String style;</span>
-<span class="fc" id="L18">	private String description;</span>
+	private String name;
+	private String location;
+	private String in;
+	private boolean required;
+	private Schema schema;
+	private String style;
+	/** a boolean whose default value depends on the style */
+	private String explode;
+	private boolean allowEmptyValue;
+	private String description;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

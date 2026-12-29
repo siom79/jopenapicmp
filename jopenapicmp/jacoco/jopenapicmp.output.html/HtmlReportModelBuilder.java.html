@@ -10,6 +10,7 @@ import jopenapicmp.cmp.diff.MapDiff;
 import jopenapicmp.cmp.diff.NumberDiff;
 import jopenapicmp.cmp.diff.ObjectDiff;
 import jopenapicmp.cmp.diff.StringDiff;
+import jopenapicmp.model.BooleanSchema;
 import jopenapicmp.model.Model;
 import jopenapicmp.model.openapi.Parameter;
 import jopenapicmp.output.html.HtmlReport.Card;
@@ -36,260 +37,265 @@ import java.util.stream.Collectors;
  * Creates the content of the HTML report from the result of the comparison. The status of maps and lists is not
  * evaluated, as it does not reflect changes of their elements.
  */
-<span class="fc" id="L39">public class HtmlReportModelBuilder {</span>
+<span class="fc" id="L40">public class HtmlReportModelBuilder {</span>
 	/** Maps whose keys identify the element without naming the map. */
-<span class="fc" id="L41">	private static final Set&lt;String&gt; TRANSPARENT_MAPS = new HashSet&lt;&gt;(Arrays.asList(&quot;content&quot;, &quot;responses&quot;, &quot;properties&quot;));</span>
-<span class="fc" id="L42">	private static final Map&lt;String, String&gt; NOUNS = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L43">	private static final Map&lt;String, String&gt; OPERATION_GROUPS = new LinkedHashMap&lt;&gt;();</span>
-<span class="fc" id="L44">	private static final Map&lt;String, String&gt; CHANNEL_GROUPS = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L42">	private static final Set&lt;String&gt; TRANSPARENT_MAPS = new HashSet&lt;&gt;(Arrays.asList(&quot;content&quot;, &quot;responses&quot;, &quot;properties&quot;, &quot;pathItems&quot;));</span>
+<span class="fc" id="L43">	private static final Map&lt;String, String&gt; NOUNS = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L44">	private static final Map&lt;String, String&gt; OPERATION_GROUPS = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L45">	private static final Map&lt;String, String&gt; CHANNEL_GROUPS = new LinkedHashMap&lt;&gt;();</span>
 
 	static {
-<span class="fc" id="L47">		NOUNS.put(&quot;properties&quot;, &quot;property&quot;);</span>
-<span class="fc" id="L48">		NOUNS.put(&quot;patternProperties&quot;, &quot;pattern property&quot;);</span>
-<span class="fc" id="L49">		NOUNS.put(&quot;content&quot;, &quot;media type&quot;);</span>
-<span class="fc" id="L50">		NOUNS.put(&quot;requestBody&quot;, &quot;request body&quot;);</span>
-<span class="fc" id="L51">		NOUNS.put(&quot;requestBodies&quot;, &quot;request body&quot;);</span>
-<span class="fc" id="L52">		NOUNS.put(&quot;required&quot;, &quot;required property&quot;);</span>
-<span class="fc" id="L53">		NOUNS.put(&quot;enumeration&quot;, &quot;enum value&quot;);</span>
-<span class="fc" id="L54">		NOUNS.put(&quot;enumProperty&quot;, &quot;enum value&quot;);</span>
-<span class="fc" id="L55">		NOUNS.put(&quot;securitySchemes&quot;, &quot;security scheme&quot;);</span>
-<span class="fc" id="L56">		NOUNS.put(&quot;serverVariables&quot;, &quot;server variable&quot;);</span>
-<span class="fc" id="L57">		NOUNS.put(&quot;correlationIds&quot;, &quot;correlation ID&quot;);</span>
-<span class="fc" id="L58">		NOUNS.put(&quot;pathItems&quot;, &quot;path item&quot;);</span>
-<span class="fc" id="L59">		NOUNS.put(&quot;externalDocs&quot;, &quot;external docs&quot;);</span>
-<span class="fc" id="L60">		NOUNS.put(&quot;replies&quot;, &quot;reply&quot;);</span>
-<span class="fc" id="L61">		NOUNS.put(&quot;replyAddresses&quot;, &quot;reply address&quot;);</span>
-<span class="fc" id="L62">		NOUNS.put(&quot;items&quot;, &quot;items&quot;);</span>
-<span class="fc" id="L63">		NOUNS.put(&quot;headers&quot;, &quot;header&quot;);</span>
-<span class="fc" id="L64">		NOUNS.put(&quot;bindings&quot;, &quot;bindings&quot;);</span>
-<span class="fc" id="L65">		NOUNS.put(&quot;security&quot;, &quot;security requirement&quot;);</span>
+<span class="fc" id="L48">		NOUNS.put(&quot;properties&quot;, &quot;property&quot;);</span>
+<span class="fc" id="L49">		NOUNS.put(&quot;patternProperties&quot;, &quot;pattern property&quot;);</span>
+<span class="fc" id="L50">		NOUNS.put(&quot;content&quot;, &quot;media type&quot;);</span>
+<span class="fc" id="L51">		NOUNS.put(&quot;requestBody&quot;, &quot;request body&quot;);</span>
+<span class="fc" id="L52">		NOUNS.put(&quot;requestBodies&quot;, &quot;request body&quot;);</span>
+<span class="fc" id="L53">		NOUNS.put(&quot;required&quot;, &quot;required property&quot;);</span>
+<span class="fc" id="L54">		NOUNS.put(&quot;enumeration&quot;, &quot;enum value&quot;);</span>
+<span class="fc" id="L55">		NOUNS.put(&quot;enumProperty&quot;, &quot;enum value&quot;);</span>
+<span class="fc" id="L56">		NOUNS.put(&quot;securitySchemes&quot;, &quot;security scheme&quot;);</span>
+<span class="fc" id="L57">		NOUNS.put(&quot;serverVariables&quot;, &quot;server variable&quot;);</span>
+<span class="fc" id="L58">		NOUNS.put(&quot;correlationIds&quot;, &quot;correlation ID&quot;);</span>
+<span class="fc" id="L59">		NOUNS.put(&quot;pathItems&quot;, &quot;path item&quot;);</span>
+<span class="fc" id="L60">		NOUNS.put(&quot;externalDocs&quot;, &quot;external docs&quot;);</span>
+<span class="fc" id="L61">		NOUNS.put(&quot;replies&quot;, &quot;reply&quot;);</span>
+<span class="fc" id="L62">		NOUNS.put(&quot;replyAddresses&quot;, &quot;reply address&quot;);</span>
+<span class="fc" id="L63">		NOUNS.put(&quot;items&quot;, &quot;items&quot;);</span>
+<span class="fc" id="L64">		NOUNS.put(&quot;headers&quot;, &quot;header&quot;);</span>
+<span class="fc" id="L65">		NOUNS.put(&quot;bindings&quot;, &quot;bindings&quot;);</span>
+<span class="fc" id="L66">		NOUNS.put(&quot;security&quot;, &quot;security requirement&quot;);</span>
 
-<span class="fc" id="L67">		OPERATION_GROUPS.put(&quot;parameters&quot;, &quot;Parameters&quot;);</span>
-<span class="fc" id="L68">		OPERATION_GROUPS.put(&quot;requestBody&quot;, &quot;Request body&quot;);</span>
-<span class="fc" id="L69">		OPERATION_GROUPS.put(&quot;responses&quot;, &quot;Responses&quot;);</span>
-<span class="fc" id="L70">		OPERATION_GROUPS.put(&quot;callbacks&quot;, &quot;Callbacks&quot;);</span>
+<span class="fc" id="L68">		OPERATION_GROUPS.put(&quot;parameters&quot;, &quot;Parameters&quot;);</span>
+<span class="fc" id="L69">		OPERATION_GROUPS.put(&quot;requestBody&quot;, &quot;Request body&quot;);</span>
+<span class="fc" id="L70">		OPERATION_GROUPS.put(&quot;responses&quot;, &quot;Responses&quot;);</span>
+<span class="fc" id="L71">		OPERATION_GROUPS.put(&quot;callbacks&quot;, &quot;Callbacks&quot;);</span>
 
-<span class="fc" id="L72">		CHANNEL_GROUPS.put(&quot;parameters&quot;, &quot;Parameters&quot;);</span>
-<span class="fc" id="L73">		CHANNEL_GROUPS.put(&quot;subscribe&quot;, &quot;Subscribe&quot;);</span>
-<span class="fc" id="L74">		CHANNEL_GROUPS.put(&quot;publish&quot;, &quot;Publish&quot;);</span>
-<span class="fc" id="L75">		CHANNEL_GROUPS.put(&quot;messages&quot;, &quot;Messages&quot;);</span>
-<span class="fc" id="L76">	}</span>
+<span class="fc" id="L73">		CHANNEL_GROUPS.put(&quot;parameters&quot;, &quot;Parameters&quot;);</span>
+<span class="fc" id="L74">		CHANNEL_GROUPS.put(&quot;subscribe&quot;, &quot;Subscribe&quot;);</span>
+<span class="fc" id="L75">		CHANNEL_GROUPS.put(&quot;publish&quot;, &quot;Publish&quot;);</span>
+<span class="fc" id="L76">		CHANNEL_GROUPS.put(&quot;messages&quot;, &quot;Messages&quot;);</span>
+<span class="fc" id="L77">	}</span>
 
-<span class="fc" id="L78">	private final HtmlReport report = new HtmlReport();</span>
+<span class="fc" id="L79">	private final HtmlReport report = new HtmlReport();</span>
 	private ComponentUsages usages;
 
 	public static HtmlReport build(ObjectDiff objectDiff) {
-<span class="fc" id="L82">		HtmlReportModelBuilder builder = new HtmlReportModelBuilder();</span>
-<span class="fc" id="L83">		builder.addApi(objectDiff);</span>
-<span class="fc" id="L84">		return builder.report;</span>
+<span class="fc" id="L83">		HtmlReportModelBuilder builder = new HtmlReportModelBuilder();</span>
+<span class="fc" id="L84">		builder.addApi(objectDiff);</span>
+<span class="fc" id="L85">		return builder.report;</span>
 	}
 
 	private void addApi(ObjectDiff api) {
-<span class="fc" id="L88">		usages = new ComponentUsages(api.getOldValue(), api.getNewValue());</span>
-<span class="fc" id="L89">		StringDiff openApiVersion = api.getStringDiffs().get(&quot;openapi&quot;);</span>
-<span class="fc" id="L90">		StringDiff asyncApiVersion = api.getStringDiffs().get(&quot;asyncapi&quot;);</span>
-<span class="fc bfc" id="L91" title="All 2 branches covered.">		StringDiff version = openApiVersion != null ? openApiVersion : asyncApiVersion;</span>
-<span class="pc bpc" id="L92" title="1 of 2 branches missed.">		if (version != null) {</span>
-<span class="fc bfc" id="L93" title="All 2 branches covered.">			report.setSpecification(openApiVersion != null ? &quot;OpenAPI&quot; : &quot;AsyncAPI&quot;, version.getOldValue(), version.getNewValue());</span>
+<span class="fc" id="L89">		usages = new ComponentUsages(api.getOldValue(), api.getNewValue());</span>
+<span class="fc" id="L90">		StringDiff openApiVersion = api.getStringDiffs().get(&quot;openapi&quot;);</span>
+<span class="fc" id="L91">		StringDiff asyncApiVersion = api.getStringDiffs().get(&quot;asyncapi&quot;);</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">		StringDiff version = openApiVersion != null ? openApiVersion : asyncApiVersion;</span>
+<span class="pc bpc" id="L93" title="1 of 2 branches missed.">		if (version != null) {</span>
+<span class="fc bfc" id="L94" title="All 2 branches covered.">			report.setSpecification(openApiVersion != null ? &quot;OpenAPI&quot; : &quot;AsyncAPI&quot;, version.getOldValue(), version.getNewValue());</span>
 		}
-<span class="fc" id="L95">		ObjectDiff info = api.getObjectDiffs().get(&quot;info&quot;);</span>
-<span class="pc bpc" id="L96" title="1 of 4 branches missed.">		if (info != null &amp;&amp; info.getStringDiffs().get(&quot;version&quot;) != null) {</span>
-<span class="fc" id="L97">			StringDiff apiVersion = info.getStringDiffs().get(&quot;version&quot;);</span>
-<span class="fc" id="L98">			report.setApiVersions(apiVersion.getOldValue(), apiVersion.getNewValue());</span>
+<span class="fc" id="L96">		ObjectDiff info = api.getObjectDiffs().get(&quot;info&quot;);</span>
+<span class="pc bpc" id="L97" title="1 of 4 branches missed.">		if (info != null &amp;&amp; info.getStringDiffs().get(&quot;version&quot;) != null) {</span>
+<span class="fc" id="L98">			StringDiff apiVersion = info.getStringDiffs().get(&quot;version&quot;);</span>
+<span class="fc" id="L99">			report.setApiVersions(apiVersion.getOldValue(), apiVersion.getNewValue());</span>
 		}
 
-<span class="fc" id="L101">		Card document = new Card(&quot;document&quot;, &quot;&quot;, &quot;Document&quot;, Status.MODIFIED, true);</span>
-<span class="fc bfc" id="L102" title="All 2 branches covered.">		for (Field field : ModelLines.fieldsOf(api.getType())) {</span>
-<span class="fc bfc" id="L103" title="All 6 branches covered.">			switch (field.getName()) {</span>
+<span class="fc" id="L102">		Card document = new Card(&quot;document&quot;, &quot;&quot;, &quot;Document&quot;, Status.MODIFIED, true);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">		for (Field field : ModelLines.fieldsOf(api.getType())) {</span>
+<span class="fc bfc" id="L104" title="All 6 branches covered.">			switch (field.getName()) {</span>
 				case &quot;info&quot;:
 				case &quot;servers&quot;:
 				case &quot;tags&quot;:
 				case &quot;security&quot;:
-<span class="fc" id="L108">					String title = capitalize(field.getName());</span>
-<span class="fc" id="L109">					Card card = new Card(&quot;section&quot;, &quot;&quot;, title, Status.MODIFIED, true);</span>
-<span class="fc" id="L110">					new Walker(card, usages, title).field(api, field, new Location(&quot;&quot;, &quot;&quot;));</span>
-<span class="fc" id="L111">					addCard(card);</span>
-<span class="fc" id="L112">					break;</span>
+<span class="fc" id="L109">					String title = capitalize(field.getName());</span>
+<span class="fc" id="L110">					Card card = new Card(&quot;section&quot;, &quot;&quot;, title, Status.MODIFIED, true);</span>
+<span class="fc" id="L111">					new Walker(card, usages, title).field(api, field, new Location(&quot;&quot;, &quot;&quot;));</span>
+<span class="fc" id="L112">					addCard(card);</span>
+<span class="fc" id="L113">					break;</span>
 				case &quot;paths&quot;:
-<span class="fc" id="L114">					addPaths(api.getMapDiffs().get(&quot;paths&quot;), &quot;path&quot;, true);</span>
-<span class="fc" id="L115">					break;</span>
+<span class="fc" id="L115">					addPaths(api.getMapDiffs().get(&quot;paths&quot;), &quot;path&quot;, true);</span>
+<span class="fc" id="L116">					break;</span>
 				case &quot;webhooks&quot;:
-<span class="fc" id="L117">					addPaths(api.getMapDiffs().get(&quot;webhooks&quot;), &quot;webhook&quot;, false);</span>
-<span class="fc" id="L118">					break;</span>
+<span class="fc" id="L118">					addPaths(api.getMapDiffs().get(&quot;webhooks&quot;), &quot;webhook&quot;, false);</span>
+<span class="fc" id="L119">					break;</span>
 				case &quot;channels&quot;:
 				case &quot;operations&quot;:
-<span class="fc" id="L121">					addElements(api.getMapDiffs().get(field.getName()), nounOf(field.getName()), &quot;&quot;, true);</span>
-<span class="fc" id="L122">					break;</span>
+<span class="fc" id="L122">					addElements(api.getMapDiffs().get(field.getName()), nounOf(field.getName()), &quot;&quot;, true);</span>
+<span class="fc" id="L123">					break;</span>
 				case &quot;components&quot;:
-<span class="fc" id="L124">					addComponents(api.getObjectDiffs().get(&quot;components&quot;));</span>
-<span class="fc" id="L125">					break;</span>
+<span class="fc" id="L125">					addComponents(api.getObjectDiffs().get(&quot;components&quot;));</span>
+<span class="fc" id="L126">					break;</span>
 				default:
-<span class="fc" id="L127">					new Walker(document, usages, &quot;Document&quot;).field(api, field, new Location(&quot;&quot;, &quot;&quot;));</span>
+<span class="fc" id="L128">					new Walker(document, usages, &quot;Document&quot;).field(api, field, new Location(&quot;&quot;, &quot;&quot;));</span>
 			}
-<span class="fc" id="L129">		}</span>
-<span class="pc bpc" id="L130" title="1 of 2 branches missed.">		if (document.rows().findAny().isPresent()) {</span>
-<span class="nc" id="L131">			report.getCards().add(0, document);</span>
+<span class="fc" id="L130">		}</span>
+<span class="pc bpc" id="L131" title="1 of 2 branches missed.">		if (document.rows().findAny().isPresent()) {</span>
+<span class="nc" id="L132">			report.getCards().add(0, document);</span>
 		}
-<span class="fc" id="L133">	}</span>
+<span class="fc" id="L134">	}</span>
 
 	private void addCard(Card card) {
-<span class="fc bfc" id="L136" title="All 2 branches covered.">		if (card.rows().findAny().isPresent()) {</span>
-<span class="fc" id="L137">			report.getCards().add(card);</span>
+<span class="fc bfc" id="L137" title="All 2 branches covered.">		if (card.rows().findAny().isPresent()) {</span>
+<span class="fc" id="L138">			report.getCards().add(card);</span>
 		}
-<span class="fc" id="L139">	}</span>
+<span class="fc" id="L140">	}</span>
 
 	private void addPaths(MapDiff paths, String noun, boolean rated) {
-<span class="pc bpc" id="L142" title="1 of 2 branches missed.">		if (paths == null) {</span>
-<span class="nc" id="L143">			return;</span>
+<span class="pc bpc" id="L143" title="1 of 2 branches missed.">		if (paths == null) {</span>
+<span class="nc" id="L144">			return;</span>
 		}
-<span class="fc bfc" id="L145" title="All 2 branches covered.">		for (Map.Entry&lt;String, MapDiff.MapDiffEntry&gt; entry : new TreeMap&lt;&gt;(paths.getMapDiffEntries()).entrySet()) {</span>
-<span class="fc" id="L146">			MapDiff.MapDiffEntry path = entry.getValue();</span>
-<span class="fc bfc" id="L147" title="All 4 branches covered.">			if (path.getChangeStatus() == ChangeStatus.ADDED || path.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L148">				addWholePath(noun, entry.getKey(), path, rated);</span>
+<span class="fc bfc" id="L146" title="All 2 branches covered.">		for (Map.Entry&lt;String, MapDiff.MapDiffEntry&gt; entry : new TreeMap&lt;&gt;(paths.getMapDiffEntries()).entrySet()) {</span>
+<span class="fc" id="L147">			MapDiff.MapDiffEntry path = entry.getValue();</span>
+<span class="fc bfc" id="L148" title="All 4 branches covered.">			if (path.getChangeStatus() == ChangeStatus.ADDED || path.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L149">				addWholePath(noun, entry.getKey(), path, rated);</span>
 			} else {
-<span class="fc" id="L150">				addPathItem(noun, entry.getKey(), path.getObjectDiff(), rated);</span>
+<span class="fc" id="L151">				addPathItem(noun, entry.getKey(), path.getObjectDiff(), rated);</span>
 			}
-<span class="fc" id="L152">		}</span>
-<span class="fc" id="L153">	}</span>
+<span class="fc" id="L153">		}</span>
+<span class="fc" id="L154">	}</span>
 
 	/** Adds a card for each operation of a new or removed path. */
 	private void addWholePath(String noun, String name, MapDiff.MapDiffEntry path, boolean rated) {
-<span class="fc bfc" id="L157" title="All 2 branches covered.">		boolean added = path.getChangeStatus() == ChangeStatus.ADDED;</span>
-<span class="fc bfc" id="L158" title="All 2 branches covered.">		Model pathItem = added ? path.getNewValue() : path.getOldValue();</span>
-<span class="fc" id="L159">		boolean hasOperation = false;</span>
-<span class="fc bfc" id="L160" title="All 2 branches covered.">		for (Field field : ModelLines.fieldsOf(pathItem.getClass())) {</span>
-<span class="fc bfc" id="L161" title="All 2 branches covered.">			if (PathCompatibilityCheck.METHODS.contains(field.getName())) {</span>
-<span class="fc" id="L162">				Object operation = ModelLines.valueOf(field, pathItem);</span>
-<span class="fc bfc" id="L163" title="All 2 branches covered.">				if (operation != null) {</span>
-<span class="fc" id="L164">					hasOperation = true;</span>
-<span class="fc" id="L165">					addWholeCard(&quot;operation&quot;, methodPrefix(field.getName()), name, field.getName(), operation, added, path.getApiCompatibilityChanges(), rated);</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">		boolean added = path.getChangeStatus() == ChangeStatus.ADDED;</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">		Model pathItem = added ? path.getNewValue() : path.getOldValue();</span>
+<span class="fc" id="L160">		boolean hasOperation = false;</span>
+<span class="fc bfc" id="L161" title="All 2 branches covered.">		for (Field field : ModelLines.fieldsOf(pathItem.getClass())) {</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">			if (PathCompatibilityCheck.METHODS.contains(field.getName())) {</span>
+<span class="fc" id="L163">				Object operation = ModelLines.valueOf(field, pathItem);</span>
+<span class="fc bfc" id="L164" title="All 2 branches covered.">				if (operation != null) {</span>
+<span class="fc" id="L165">					hasOperation = true;</span>
+<span class="fc" id="L166">					addWholeCard(&quot;operation&quot;, methodPrefix(field.getName()), name, field.getName(), operation, added, path.getApiCompatibilityChanges(), rated);</span>
 				}
 			}
-<span class="fc" id="L168">		}</span>
-<span class="pc bpc" id="L169" title="1 of 2 branches missed.">		if (!hasOperation) {</span>
-<span class="nc" id="L170">			addWholeCard(noun, &quot;&quot;, name, name, pathItem, added, path.getApiCompatibilityChanges(), rated);</span>
+<span class="fc" id="L169">		}</span>
+<span class="pc bpc" id="L170" title="1 of 2 branches missed.">		if (!hasOperation) {</span>
+<span class="nc" id="L171">			addWholeCard(noun, &quot;&quot;, name, name, pathItem, added, path.getApiCompatibilityChanges(), rated);</span>
 		}
-<span class="fc" id="L172">	}</span>
+<span class="fc" id="L173">	}</span>
 
 	private void addPathItem(String noun, String name, ObjectDiff pathItem, boolean rated) {
-<span class="fc" id="L175">		Card pathCard = new Card(noun, &quot;&quot;, name, Status.MODIFIED, rated);</span>
-<span class="fc" id="L176">		Walker walker = new Walker(pathCard, usages, capitalize(noun));</span>
-<span class="fc bfc" id="L177" title="All 2 branches covered.">		for (Field field : ModelLines.fieldsOf(pathItem.getType())) {</span>
-<span class="fc bfc" id="L178" title="All 2 branches covered.">			if (!PathCompatibilityCheck.METHODS.contains(field.getName())) {</span>
-<span class="fc bfc" id="L179" title="All 2 branches covered.">				if (&quot;parameters&quot;.equals(field.getName())) {</span>
-<span class="fc" id="L180">					new Walker(pathCard, usages, &quot;Parameters&quot;).field(pathItem, field, new Location(&quot;&quot;, &quot;&quot;));</span>
+<span class="fc" id="L176">		Card pathCard = new Card(noun, &quot;&quot;, name, Status.MODIFIED, rated);</span>
+<span class="fc" id="L177">		Walker walker = new Walker(pathCard, usages, capitalize(noun));</span>
+<span class="fc bfc" id="L178" title="All 2 branches covered.">		for (Field field : ModelLines.fieldsOf(pathItem.getType())) {</span>
+<span class="fc bfc" id="L179" title="All 2 branches covered.">			if (!PathCompatibilityCheck.METHODS.contains(field.getName())) {</span>
+<span class="fc bfc" id="L180" title="All 2 branches covered.">				if (&quot;parameters&quot;.equals(field.getName())) {</span>
+<span class="fc" id="L181">					new Walker(pathCard, usages, &quot;Parameters&quot;).field(pathItem, field, new Location(&quot;&quot;, &quot;&quot;));</span>
 				} else {
-<span class="fc" id="L182">					walker.field(pathItem, field, new Location(&quot;&quot;, &quot;&quot;));</span>
+<span class="fc" id="L183">					walker.field(pathItem, field, new Location(&quot;&quot;, &quot;&quot;));</span>
 				}
 			}
-<span class="fc" id="L185">		}</span>
-<span class="fc" id="L186">		addCard(pathCard);</span>
-<span class="fc bfc" id="L187" title="All 2 branches covered.">		for (String method : PathCompatibilityCheck.METHODS) {</span>
-<span class="fc" id="L188">			ObjectDiff operation = pathItem.getObjectDiffs().get(method);</span>
-<span class="pc bpc" id="L189" title="1 of 4 branches missed.">			if (operation != null &amp;&amp; !operation.isNull()) {</span>
-<span class="fc" id="L190">				addElement(&quot;operation&quot;, methodPrefix(method), name, method, operation, operation.getChangeStatus(),</span>
-<span class="fc" id="L191">					operation.getApiCompatibilityChanges(), OPERATION_GROUPS, rated);</span>
+<span class="fc" id="L186">		}</span>
+<span class="fc" id="L187">		addCard(pathCard);</span>
+<span class="fc bfc" id="L188" title="All 2 branches covered.">		for (String method : PathCompatibilityCheck.METHODS) {</span>
+<span class="fc" id="L189">			ObjectDiff operation = pathItem.getObjectDiffs().get(method);</span>
+<span class="pc bpc" id="L190" title="1 of 4 branches missed.">			if (operation != null &amp;&amp; !operation.isNull()) {</span>
+<span class="fc" id="L191">				addElement(&quot;operation&quot;, methodPrefix(method), name, method, operation, operation.getChangeStatus(),</span>
+<span class="fc" id="L192">					operation.getApiCompatibilityChanges(), OPERATION_GROUPS, rated);</span>
 			}
-<span class="fc" id="L193">		}</span>
-<span class="fc" id="L194">	}</span>
+<span class="fc" id="L194">		}</span>
+<span class="fc" id="L195">	}</span>
 
 	private void addComponents(ObjectDiff components) {
-<span class="pc bpc" id="L197" title="1 of 4 branches missed.">		if (components == null || components.isNull()) {</span>
-<span class="fc" id="L198">			return;</span>
+<span class="pc bpc" id="L198" title="1 of 4 branches missed.">		if (components == null || components.isNull()) {</span>
+<span class="fc" id="L199">			return;</span>
 		}
-<span class="pc bpc" id="L200" title="2 of 4 branches missed.">		if (components.getChangeStatus() == ChangeStatus.ADDED || components.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="nc bnc" id="L201" title="All 2 branches missed.">			boolean added = components.getChangeStatus() == ChangeStatus.ADDED;</span>
-<span class="nc bnc" id="L202" title="All 2 branches missed.">			addWholeCard(&quot;section&quot;, &quot;&quot;, &quot;Components&quot;, &quot;components&quot;, added ? components.getNewValue() : components.getOldValue(), added,</span>
-<span class="nc" id="L203">				Collections.emptyList(), false);</span>
-<span class="nc" id="L204">			return;</span>
+<span class="pc bpc" id="L201" title="2 of 4 branches missed.">		if (components.getChangeStatus() == ChangeStatus.ADDED || components.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="nc bnc" id="L202" title="All 2 branches missed.">			boolean added = components.getChangeStatus() == ChangeStatus.ADDED;</span>
+<span class="nc bnc" id="L203" title="All 2 branches missed.">			addWholeCard(&quot;section&quot;, &quot;&quot;, &quot;Components&quot;, &quot;components&quot;, added ? components.getNewValue() : components.getOldValue(), added,</span>
+<span class="nc" id="L204">				Collections.emptyList(), false);</span>
+<span class="nc" id="L205">			return;</span>
 		}
-<span class="fc bfc" id="L206" title="All 2 branches covered.">		for (Field field : ModelLines.fieldsOf(components.getType())) {</span>
-<span class="fc" id="L207">			int first = report.getCards().size();</span>
-<span class="fc" id="L208">			MapDiff section = components.getMapDiffs().get(field.getName());</span>
-<span class="fc" id="L209">			addElements(section, nounOf(field.getName()), &quot;components › &quot; + field.getName() + &quot; › &quot;, false);</span>
-<span class="fc bfc" id="L210" title="All 2 branches covered.">			for (Card card : report.getCards().subList(first, report.getCards().size())) {</span>
-<span class="fc" id="L211">				boolean referable = isReferable(section.getMapDiffEntries().get(card.getName()).getObjectDiff());</span>
-<span class="fc" id="L212">				String reference = ComponentUsages.referenceTo(field.getName(), card.getName());</span>
-<span class="fc" id="L213">				card.getGroups().forEach(group -&gt; group.getRows().replaceAll(row -&gt; usages.rate(reference, row, referable)));</span>
-<span class="fc" id="L214">			}</span>
-<span class="fc" id="L215">		}</span>
-<span class="fc" id="L216">	}</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">		for (Field field : ModelLines.fieldsOf(components.getType())) {</span>
+<span class="fc" id="L208">			int first = report.getCards().size();</span>
+<span class="fc" id="L209">			MapDiff section = components.getMapDiffs().get(field.getName());</span>
+			// security schemes are used by their name instead of a reference, hence they are rated themselves
+<span class="fc" id="L211">			boolean securitySchemes = &quot;securitySchemes&quot;.equals(field.getName());</span>
+<span class="fc" id="L212">			addElements(section, nounOf(field.getName()), &quot;components › &quot; + field.getName() + &quot; › &quot;, securitySchemes);</span>
+<span class="fc bfc" id="L213" title="All 2 branches covered.">			if (securitySchemes) {</span>
+<span class="fc" id="L214">				continue;</span>
+			}
+<span class="fc bfc" id="L216" title="All 2 branches covered.">			for (Card card : report.getCards().subList(first, report.getCards().size())) {</span>
+<span class="fc" id="L217">				boolean referable = isReferable(section.getMapDiffEntries().get(card.getName()).getObjectDiff());</span>
+<span class="fc" id="L218">				String reference = ComponentUsages.referenceTo(field.getName(), card.getName());</span>
+<span class="fc" id="L219">				card.getGroups().forEach(group -&gt; group.getRows().replaceAll(row -&gt; usages.rate(reference, row, referable)));</span>
+<span class="fc" id="L220">			}</span>
+<span class="fc" id="L221">		}</span>
+<span class="fc" id="L222">	}</span>
 
 	/** Not all models know whether they have been a reference. If the component is a reference itself, its usages have the target. */
 	private static boolean isReferable(ObjectDiff component) {
-<span class="fc" id="L220">		boolean hasRef = ModelLines.fieldsOf(component.getType()).stream().anyMatch(field -&gt; &quot;ref&quot;.equals(field.getName()));</span>
-<span class="fc" id="L221">		StringDiff ref = component.getStringDiffs().get(&quot;ref&quot;);</span>
-<span class="pc bpc" id="L222" title="1 of 6 branches missed.">		return hasRef &amp;&amp; (ref == null || ref.isNull());</span>
+<span class="fc" id="L226">		boolean hasRef = ModelLines.fieldsOf(component.getType()).stream().anyMatch(field -&gt; &quot;ref&quot;.equals(field.getName()));</span>
+<span class="fc" id="L227">		StringDiff ref = component.getStringDiffs().get(&quot;ref&quot;);</span>
+<span class="pc bpc" id="L228" title="1 of 6 branches missed.">		return hasRef &amp;&amp; (ref == null || ref.isNull());</span>
 	}
 
 	private void addElements(MapDiff mapDiff, String noun, String prefix, boolean rated) {
-<span class="pc bpc" id="L226" title="1 of 2 branches missed.">		if (mapDiff == null) {</span>
-<span class="nc" id="L227">			return;</span>
+<span class="pc bpc" id="L232" title="1 of 2 branches missed.">		if (mapDiff == null) {</span>
+<span class="nc" id="L233">			return;</span>
 		}
-<span class="fc" id="L229">		Map&lt;String, String&gt; groups = Collections.emptyMap();</span>
-<span class="fc bfc" id="L230" title="All 2 branches covered.">		if (&quot;channel&quot;.equals(noun)) {</span>
-<span class="fc" id="L231">			groups = CHANNEL_GROUPS;</span>
+<span class="fc" id="L235">		Map&lt;String, String&gt; groups = Collections.emptyMap();</span>
+<span class="fc bfc" id="L236" title="All 2 branches covered.">		if (&quot;channel&quot;.equals(noun)) {</span>
+<span class="fc" id="L237">			groups = CHANNEL_GROUPS;</span>
 		}
-<span class="fc bfc" id="L233" title="All 2 branches covered.">		for (Map.Entry&lt;String, MapDiff.MapDiffEntry&gt; entry : new TreeMap&lt;&gt;(mapDiff.getMapDiffEntries()).entrySet()) {</span>
-<span class="fc" id="L234">			MapDiff.MapDiffEntry element = entry.getValue();</span>
-<span class="fc" id="L235">			addElement(noun, prefix, entry.getKey(), entry.getKey(), element.getObjectDiff(), element.getChangeStatus(),</span>
-<span class="fc" id="L236">				element.getApiCompatibilityChanges(), groups, rated);</span>
-<span class="fc" id="L237">		}</span>
-<span class="fc" id="L238">	}</span>
+<span class="fc bfc" id="L239" title="All 2 branches covered.">		for (Map.Entry&lt;String, MapDiff.MapDiffEntry&gt; entry : new TreeMap&lt;&gt;(mapDiff.getMapDiffEntries()).entrySet()) {</span>
+<span class="fc" id="L240">			MapDiff.MapDiffEntry element = entry.getValue();</span>
+<span class="fc" id="L241">			addElement(noun, prefix, entry.getKey(), entry.getKey(), element.getObjectDiff(), element.getChangeStatus(),</span>
+<span class="fc" id="L242">				element.getApiCompatibilityChanges(), groups, rated);</span>
+<span class="fc" id="L243">		}</span>
+<span class="fc" id="L244">	}</span>
 
 	private void addElement(String noun, String prefix, String name, String key, ObjectDiff diff, ChangeStatus status,
 							List&lt;ApiCompatibilityChange&gt; changes, Map&lt;String, String&gt; groups, boolean rated) {
-<span class="fc bfc" id="L242" title="All 4 branches covered.">		if (status == ChangeStatus.ADDED || status == ChangeStatus.REMOVED) {</span>
-<span class="fc bfc" id="L243" title="All 2 branches covered.">			boolean added = status == ChangeStatus.ADDED;</span>
-<span class="fc bfc" id="L244" title="All 2 branches covered.">			addWholeCard(noun, prefix, name, key, added ? diff.getNewValue() : diff.getOldValue(), added, changes, rated);</span>
-<span class="fc" id="L245">			return;</span>
+<span class="fc bfc" id="L248" title="All 4 branches covered.">		if (status == ChangeStatus.ADDED || status == ChangeStatus.REMOVED) {</span>
+<span class="fc bfc" id="L249" title="All 2 branches covered.">			boolean added = status == ChangeStatus.ADDED;</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">			addWholeCard(noun, prefix, name, key, added ? diff.getNewValue() : diff.getOldValue(), added, changes, rated);</span>
+<span class="fc" id="L251">			return;</span>
 		}
-<span class="fc" id="L247">		Card card = new Card(noun, prefix, name, Status.MODIFIED, rated);</span>
-<span class="fc" id="L248">		Location root = new Location(&quot;&quot;, &quot;&quot;);</span>
-<span class="fc" id="L249">		Walker walker = new Walker(card, usages, capitalize(noun));</span>
-<span class="fc bfc" id="L250" title="All 2 branches covered.">		for (Field field : ModelLines.fieldsOf(diff.getType())) {</span>
-<span class="fc bfc" id="L251" title="All 2 branches covered.">			if (!groups.containsKey(field.getName())) {</span>
-<span class="fc" id="L252">				walker.field(diff, field, root);</span>
+<span class="fc" id="L253">		Card card = new Card(noun, prefix, name, Status.MODIFIED, rated);</span>
+<span class="fc" id="L254">		Location root = new Location(&quot;&quot;, &quot;&quot;);</span>
+<span class="fc" id="L255">		Walker walker = new Walker(card, usages, capitalize(noun));</span>
+<span class="fc bfc" id="L256" title="All 2 branches covered.">		for (Field field : ModelLines.fieldsOf(diff.getType())) {</span>
+<span class="fc bfc" id="L257" title="All 2 branches covered.">			if (!groups.containsKey(field.getName())) {</span>
+<span class="fc" id="L258">				walker.field(diff, field, root);</span>
 			}
-<span class="fc" id="L254">		}</span>
-<span class="fc" id="L255">		groups.forEach((fieldName, group) -&gt; {</span>
-<span class="fc bfc" id="L256" title="All 2 branches covered.">			for (Field field : ModelLines.fieldsOf(diff.getType())) {</span>
-<span class="fc bfc" id="L257" title="All 2 branches covered.">				if (field.getName().equals(fieldName)) {</span>
-<span class="fc" id="L258">					new Walker(card, usages, group).field(diff, field, root);</span>
+<span class="fc" id="L260">		}</span>
+<span class="fc" id="L261">		groups.forEach((fieldName, group) -&gt; {</span>
+<span class="fc bfc" id="L262" title="All 2 branches covered.">			for (Field field : ModelLines.fieldsOf(diff.getType())) {</span>
+<span class="fc bfc" id="L263" title="All 2 branches covered.">				if (field.getName().equals(fieldName)) {</span>
+<span class="fc" id="L264">					new Walker(card, usages, group).field(diff, field, root);</span>
 				}
-<span class="fc" id="L260">			}</span>
-<span class="fc" id="L261">		});</span>
-<span class="fc" id="L262">		addCard(card);</span>
-<span class="fc" id="L263">	}</span>
+<span class="fc" id="L266">			}</span>
+<span class="fc" id="L267">		});</span>
+<span class="fc" id="L268">		addCard(card);</span>
+<span class="fc" id="L269">	}</span>
 
 	private void addWholeCard(String noun, String prefix, String name, String key, Object model, boolean added,
 							  List&lt;ApiCompatibilityChange&gt; changes, boolean rated) {
-<span class="fc bfc" id="L267" title="All 2 branches covered.">		Card card = new Card(noun, prefix, name, added ? Status.NEW : Status.REMOVED, rated);</span>
-<span class="fc" id="L268">		card.group(capitalize(noun)).getRows().add(wholeRow(noun, prefix + name, key, model, added, changes, true, rated));</span>
-<span class="fc" id="L269">		report.getCards().add(card);</span>
-<span class="fc" id="L270">	}</span>
+<span class="fc bfc" id="L273" title="All 2 branches covered.">		Card card = new Card(noun, prefix, name, added ? Status.NEW : Status.REMOVED, rated);</span>
+<span class="fc" id="L274">		card.group(capitalize(noun)).getRows().add(wholeRow(noun, prefix + name, key, model, added, changes, true, rated));</span>
+<span class="fc" id="L275">		report.getCards().add(card);</span>
+<span class="fc" id="L276">	}</span>
 
 	private static Row wholeRow(String noun, String member, String key, Object value, boolean added,
 								List&lt;ApiCompatibilityChange&gt; changes, boolean element, boolean rated) {
-<span class="fc" id="L274">		List&lt;String&gt; lines = ModelLines.of(key, value);</span>
-<span class="fc" id="L275">		List&lt;String&gt; none = Collections.emptyList();</span>
-<span class="fc bfc" id="L276" title="All 6 branches covered.">		return new Row(noun, member, added ? Status.NEW : Status.REMOVED, rated, changes, element, added ? none : lines, added ? lines : none);</span>
+<span class="fc" id="L280">		List&lt;String&gt; lines = ModelLines.of(key, value);</span>
+<span class="fc" id="L281">		List&lt;String&gt; none = Collections.emptyList();</span>
+<span class="fc bfc" id="L282" title="All 6 branches covered.">		return new Row(noun, member, added ? Status.NEW : Status.REMOVED, rated, changes, element, added ? none : lines, added ? lines : none);</span>
 	}
 
 	private static String methodPrefix(String method) {
-<span class="fc" id="L280">		return method.toUpperCase(Locale.ROOT) + &quot; &quot;;</span>
+<span class="fc" id="L286">		return method.toUpperCase(Locale.ROOT) + &quot; &quot;;</span>
 	}
 
 	private static String nounOf(String fieldName) {
-<span class="fc" id="L284">		String noun = NOUNS.get(fieldName);</span>
-<span class="fc bfc" id="L285" title="All 2 branches covered.">		if (noun != null) {</span>
-<span class="fc" id="L286">			return noun;</span>
+<span class="fc" id="L290">		String noun = NOUNS.get(fieldName);</span>
+<span class="fc bfc" id="L291" title="All 2 branches covered.">		if (noun != null) {</span>
+<span class="fc" id="L292">			return noun;</span>
 		}
-<span class="fc bfc" id="L288" title="All 2 branches covered.">		return fieldName.endsWith(&quot;s&quot;) ? fieldName.substring(0, fieldName.length() - 1) : fieldName;</span>
+<span class="fc bfc" id="L294" title="All 2 branches covered.">		return fieldName.endsWith(&quot;s&quot;) ? fieldName.substring(0, fieldName.length() - 1) : fieldName;</span>
 	}
 
 	private static String capitalize(String s) {
-<span class="fc" id="L292">		return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);</span>
+<span class="fc" id="L298">		return s.substring(0, 1).toUpperCase(Locale.ROOT) + s.substring(1);</span>
 	}
 
 	/** Position within a card. Within a schema the names are separated by dots. */
@@ -300,41 +306,41 @@ import java.util.stream.Collectors;
 		private final List&lt;ComponentLocation&gt; components;
 
 		Location(String path, String separator) {
-<span class="fc" id="L303">			this(path, separator, Collections.emptyList());</span>
-<span class="fc" id="L304">		}</span>
-
-<span class="fc" id="L306">		private Location(String path, String separator, List&lt;ComponentLocation&gt; components) {</span>
-<span class="fc" id="L307">			this.path = path;</span>
-<span class="fc" id="L308">			this.separator = separator;</span>
-<span class="fc" id="L309">			this.components = components;</span>
+<span class="fc" id="L309">			this(path, separator, Collections.emptyList());</span>
 <span class="fc" id="L310">		}</span>
 
+<span class="fc" id="L312">		private Location(String path, String separator, List&lt;ComponentLocation&gt; components) {</span>
+<span class="fc" id="L313">			this.path = path;</span>
+<span class="fc" id="L314">			this.separator = separator;</span>
+<span class="fc" id="L315">			this.components = components;</span>
+<span class="fc" id="L316">		}</span>
+
 		private Location move(UnaryOperator&lt;Location&gt; step) {
-<span class="fc" id="L313">			Location moved = step.apply(this);</span>
-<span class="fc" id="L314">			return new Location(moved.path, moved.separator, components.stream()</span>
-<span class="fc" id="L315">				.map(c -&gt; new ComponentLocation(c.reference, c.usedAt, step.apply(c.location))).collect(Collectors.toList()));</span>
+<span class="fc" id="L319">			Location moved = step.apply(this);</span>
+<span class="fc" id="L320">			return new Location(moved.path, moved.separator, components.stream()</span>
+<span class="fc" id="L321">				.map(c -&gt; new ComponentLocation(c.reference, c.usedAt, step.apply(c.location))).collect(Collectors.toList()));</span>
 		}
 
 		Location down(String name) {
-<span class="fc" id="L319">			return move(l -&gt; new Location(l.path + l.separator + name, &quot; › &quot;));</span>
+<span class="fc" id="L325">			return move(l -&gt; new Location(l.path + l.separator + name, &quot; › &quot;));</span>
 		}
 
 		Location property(String name) {
-<span class="fc" id="L323">			return move(l -&gt; new Location(l.path + l.separator + name, &quot;.&quot;));</span>
+<span class="fc" id="L329">			return move(l -&gt; new Location(l.path + l.separator + name, &quot;.&quot;));</span>
 		}
 
 		Location items() {
-<span class="fc" id="L327">			return move(l -&gt; new Location(l.path + &quot;[]&quot;, &quot;.&quot;));</span>
+<span class="fc" id="L333">			return move(l -&gt; new Location(l.path + &quot;[]&quot;, &quot;.&quot;));</span>
 		}
 
 		Location component(String reference) {
-<span class="fc" id="L331">			List&lt;ComponentLocation&gt; extended = new ArrayList&lt;&gt;(components);</span>
-<span class="fc" id="L332">			extended.add(new ComponentLocation(reference, path, new Location(&quot;&quot;, &quot;&quot;)));</span>
-<span class="fc" id="L333">			return new Location(path, separator, extended);</span>
+<span class="fc" id="L337">			List&lt;ComponentLocation&gt; extended = new ArrayList&lt;&gt;(components);</span>
+<span class="fc" id="L338">			extended.add(new ComponentLocation(reference, path, new Location(&quot;&quot;, &quot;&quot;)));</span>
+<span class="fc" id="L339">			return new Location(path, separator, extended);</span>
 		}
 
 		boolean isRoot() {
-<span class="fc" id="L337">			return path.isEmpty();</span>
+<span class="fc" id="L343">			return path.isEmpty();</span>
 		}
 	}
 
@@ -344,11 +350,11 @@ import java.util.stream.Collectors;
 		private final String usedAt;
 		private final Location location;
 
-<span class="fc" id="L347">		ComponentLocation(String reference, String usedAt, Location location) {</span>
-<span class="fc" id="L348">			this.reference = reference;</span>
-<span class="fc" id="L349">			this.usedAt = usedAt;</span>
-<span class="fc" id="L350">			this.location = location;</span>
-<span class="fc" id="L351">		}</span>
+<span class="fc" id="L353">		ComponentLocation(String reference, String usedAt, Location location) {</span>
+<span class="fc" id="L354">			this.reference = reference;</span>
+<span class="fc" id="L355">			this.usedAt = usedAt;</span>
+<span class="fc" id="L356">			this.location = location;</span>
+<span class="fc" id="L357">		}</span>
 	}
 
 	/** Collects the changes of a part of the specification as rows of a group. */
@@ -357,181 +363,195 @@ import java.util.stream.Collectors;
 		private final ComponentUsages usages;
 		private final String group;
 
-<span class="fc" id="L360">		Walker(Card card, ComponentUsages usages, String group) {</span>
-<span class="fc" id="L361">			this.card = card;</span>
-<span class="fc" id="L362">			this.usages = usages;</span>
-<span class="fc" id="L363">			this.group = group;</span>
-<span class="fc" id="L364">		}</span>
+<span class="fc" id="L366">		Walker(Card card, ComponentUsages usages, String group) {</span>
+<span class="fc" id="L367">			this.card = card;</span>
+<span class="fc" id="L368">			this.usages = usages;</span>
+<span class="fc" id="L369">			this.group = group;</span>
+<span class="fc" id="L370">		}</span>
 
 		/**
 		 * @param location the position of the changed element or attribute
 		 */
 		private void add(Location location, Row row) {
-<span class="fc" id="L370">			card.group(group).getRows().add(row);</span>
-<span class="fc bfc" id="L371" title="All 2 branches covered.">			if (card.isRated()) {</span>
-<span class="fc bfc" id="L372" title="All 2 branches covered.">				for (ComponentLocation component : location.components) {</span>
-<span class="pc bpc" id="L373" title="1 of 2 branches missed.">					String place = component.usedAt.isEmpty() ? group : group + &quot; › &quot; + component.usedAt;</span>
-<span class="fc" id="L374">					usages.add(component.reference, component.location.path, new Usage(card.getTitle(), place, row));</span>
-<span class="fc" id="L375">				}</span>
+<span class="fc" id="L376">			card.group(group).getRows().add(row);</span>
+<span class="fc bfc" id="L377" title="All 2 branches covered.">			if (card.isRated()) {</span>
+<span class="fc bfc" id="L378" title="All 2 branches covered.">				for (ComponentLocation component : location.components) {</span>
+<span class="pc bpc" id="L379" title="1 of 2 branches missed.">					String place = component.usedAt.isEmpty() ? group : group + &quot; › &quot; + component.usedAt;</span>
+<span class="fc" id="L380">					usages.add(component.reference, component.location.path, new Usage(card.getTitle(), place, row));</span>
+<span class="fc" id="L381">				}</span>
 			}
-<span class="fc" id="L377">		}</span>
+<span class="fc" id="L383">		}</span>
 
 		private void object(ObjectDiff diff, Location parent) {
-<span class="fc" id="L380">			String reference = ComponentUsages.sameReference(diff.getStringDiffs().get(&quot;ref&quot;));</span>
-<span class="fc bfc" id="L381" title="All 2 branches covered.">			Location location = reference == null ? parent : parent.component(reference);</span>
-<span class="fc bfc" id="L382" title="All 2 branches covered.">			for (Field field : ModelLines.fieldsOf(diff.getType())) {</span>
-<span class="fc" id="L383">				field(diff, field, location);</span>
-<span class="fc" id="L384">			}</span>
-<span class="fc" id="L385">		}</span>
+<span class="fc" id="L386">			String reference = ComponentUsages.sameReference(diff.getStringDiffs().get(&quot;ref&quot;));</span>
+<span class="fc bfc" id="L387" title="All 2 branches covered.">			Location location = reference == null ? parent : parent.component(reference);</span>
+<span class="fc bfc" id="L388" title="All 2 branches covered.">			for (Field field : ModelLines.fieldsOf(diff.getType())) {</span>
+<span class="fc" id="L389">				field(diff, field, location);</span>
+<span class="fc" id="L390">			}</span>
+<span class="fc" id="L391">		}</span>
 
 		void field(ObjectDiff diff, Field field, Location location) {
-<span class="fc" id="L388">			String fieldName = field.getName();</span>
-<span class="fc" id="L389">			String name = ModelLines.nameOf(field);</span>
-<span class="fc" id="L390">			StringDiff stringDiff = diff.getStringDiffs().get(fieldName);</span>
-<span class="fc bfc" id="L391" title="All 2 branches covered.">			if (stringDiff != null) {</span>
-<span class="fc" id="L392">				value(name, location, stringDiff.getOldValue(), stringDiff.getNewValue(), stringDiff.getChangeStatus(), stringDiff.getApiCompatibilityChanges());</span>
+<span class="fc" id="L394">			String fieldName = field.getName();</span>
+<span class="fc" id="L395">			String name = ModelLines.nameOf(field);</span>
+<span class="fc" id="L396">			StringDiff stringDiff = diff.getStringDiffs().get(fieldName);</span>
+<span class="fc bfc" id="L397" title="All 2 branches covered.">			if (stringDiff != null) {</span>
+<span class="fc" id="L398">				value(name, location, stringDiff.getOldValue(), stringDiff.getNewValue(), stringDiff.getChangeStatus(), stringDiff.getApiCompatibilityChanges());</span>
 			}
-<span class="fc" id="L394">			IntegerDiff integerDiff = diff.getIntegerDiffs().get(fieldName);</span>
-<span class="fc bfc" id="L395" title="All 2 branches covered.">			if (integerDiff != null) {</span>
-<span class="fc" id="L396">				value(name, location, integerDiff.getOldValue(), integerDiff.getNewValue(), integerDiff.getChangeStatus(), integerDiff.getApiCompatibilityChanges());</span>
+<span class="fc" id="L400">			IntegerDiff integerDiff = diff.getIntegerDiffs().get(fieldName);</span>
+<span class="fc bfc" id="L401" title="All 2 branches covered.">			if (integerDiff != null) {</span>
+<span class="fc" id="L402">				value(name, location, integerDiff.getOldValue(), integerDiff.getNewValue(), integerDiff.getChangeStatus(), integerDiff.getApiCompatibilityChanges());</span>
 			}
-<span class="fc" id="L398">			NumberDiff numberDiff = diff.getNumberDiffs().get(fieldName);</span>
-<span class="fc bfc" id="L399" title="All 2 branches covered.">			if (numberDiff != null) {</span>
-<span class="fc" id="L400">				value(name, location, numberDiff.getOldValue(), numberDiff.getNewValue(), numberDiff.getChangeStatus(), numberDiff.getApiCompatibilityChanges());</span>
+<span class="fc" id="L404">			NumberDiff numberDiff = diff.getNumberDiffs().get(fieldName);</span>
+<span class="fc bfc" id="L405" title="All 2 branches covered.">			if (numberDiff != null) {</span>
+<span class="fc" id="L406">				value(name, location, numberDiff.getOldValue(), numberDiff.getNewValue(), numberDiff.getChangeStatus(), numberDiff.getApiCompatibilityChanges());</span>
 			}
-<span class="fc" id="L402">			BooleanDiff booleanDiff = diff.getBooleanDiffs().get(fieldName);</span>
-<span class="fc bfc" id="L403" title="All 2 branches covered.">			if (booleanDiff != null) {</span>
-<span class="fc" id="L404">				value(name, location, booleanDiff.isOldValue(), booleanDiff.isNewValue(), booleanDiff.getChangeStatus(), booleanDiff.getApiCompatibilityChanges());</span>
+<span class="fc" id="L408">			BooleanDiff booleanDiff = diff.getBooleanDiffs().get(fieldName);</span>
+<span class="fc bfc" id="L409" title="All 2 branches covered.">			if (booleanDiff != null) {</span>
+<span class="fc" id="L410">				value(name, location, booleanDiff.isOldValue(), booleanDiff.isNewValue(), booleanDiff.getChangeStatus(), booleanDiff.getApiCompatibilityChanges());</span>
 			}
-<span class="fc" id="L406">			ObjectDiff objectDiff = diff.getObjectDiffs().get(fieldName);</span>
-<span class="fc bfc" id="L407" title="All 4 branches covered.">			if (objectDiff != null &amp;&amp; !objectDiff.isNull()) {</span>
-<span class="fc" id="L408">				child(fieldName, name, objectDiff, location);</span>
+<span class="fc" id="L412">			ObjectDiff objectDiff = diff.getObjectDiffs().get(fieldName);</span>
+<span class="fc bfc" id="L413" title="All 4 branches covered.">			if (objectDiff != null &amp;&amp; !objectDiff.isNull()) {</span>
+<span class="fc" id="L414">				child(fieldName, name, objectDiff, location);</span>
 			}
-<span class="fc" id="L410">			MapDiff mapDiff = diff.getMapDiffs().get(fieldName);</span>
-<span class="fc bfc" id="L411" title="All 2 branches covered.">			if (mapDiff != null) {</span>
-<span class="fc" id="L412">				map(fieldName, mapDiff, location);</span>
+<span class="fc" id="L416">			MapDiff mapDiff = diff.getMapDiffs().get(fieldName);</span>
+<span class="fc bfc" id="L417" title="All 2 branches covered.">			if (mapDiff != null) {</span>
+<span class="fc" id="L418">				map(fieldName, mapDiff, location);</span>
 			}
-<span class="fc" id="L414">			ListDiff listDiff = diff.getListDiffs().get(fieldName);</span>
-<span class="fc bfc" id="L415" title="All 2 branches covered.">			if (listDiff != null) {</span>
-<span class="fc" id="L416">				list(fieldName, name, listDiff, location);</span>
+<span class="fc" id="L420">			ListDiff listDiff = diff.getListDiffs().get(fieldName);</span>
+<span class="fc bfc" id="L421" title="All 2 branches covered.">			if (listDiff != null) {</span>
+<span class="fc" id="L422">				list(fieldName, name, listDiff, location);</span>
 			}
-<span class="fc" id="L418">		}</span>
+<span class="fc" id="L424">		}</span>
 
 		private void value(String name, Location location, Object oldValue, Object newValue, ChangeStatus status, List&lt;ApiCompatibilityChange&gt; changes) {
-<span class="fc bfc" id="L421" title="All 2 branches covered.">			if (status != ChangeStatus.UNCHANGED) {</span>
-<span class="fc" id="L422">				Location changed = location.down(name);</span>
-<span class="fc" id="L423">				add(changed, new Row(name, changed.path, toStatus(status), card.isRated(), changes, false,</span>
-<span class="fc" id="L424">					linesOf(name, oldValue), linesOf(name, newValue)));</span>
+<span class="fc bfc" id="L427" title="All 2 branches covered.">			if (status != ChangeStatus.UNCHANGED) {</span>
+<span class="fc" id="L428">				Location changed = location.down(name);</span>
+<span class="fc" id="L429">				add(changed, new Row(name, changed.path, toStatus(status), card.isRated(), changes, false,</span>
+<span class="fc" id="L430">					linesOf(name, oldValue), linesOf(name, newValue)));</span>
 			}
-<span class="fc" id="L426">		}</span>
+<span class="fc" id="L432">		}</span>
 
 		private static List&lt;String&gt; linesOf(String name, Object value) {
-<span class="fc bfc" id="L429" title="All 2 branches covered.">			return value == null ? Collections.emptyList() : ModelLines.of(name, value);</span>
+<span class="fc bfc" id="L435" title="All 2 branches covered.">			return value == null ? Collections.emptyList() : ModelLines.of(name, value);</span>
 		}
 
 		private void child(String fieldName, String name, ObjectDiff diff, Location location) {
-<span class="fc bfc" id="L433" title="All 4 branches covered.">			if (diff.getChangeStatus() == ChangeStatus.ADDED || diff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc bfc" id="L434" title="All 2 branches covered.">				boolean added = diff.getChangeStatus() == ChangeStatus.ADDED;</span>
-<span class="fc" id="L435">				Location changed = location.down(name);</span>
-<span class="fc bfc" id="L436" title="All 2 branches covered.">				add(changed, wholeRow(nounOf(fieldName), changed.path, name, added ? diff.getNewValue() : diff.getOldValue(), added,</span>
-<span class="fc" id="L437">					diff.getApiCompatibilityChanges(), true, card.isRated()));</span>
-<span class="fc" id="L438">				return;</span>
+<span class="fc bfc" id="L439" title="All 4 branches covered.">			if (diff.getChangeStatus() == ChangeStatus.ADDED || diff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc bfc" id="L440" title="All 2 branches covered.">				boolean added = diff.getChangeStatus() == ChangeStatus.ADDED;</span>
+<span class="fc" id="L441">				Location changed = location.down(name);</span>
+<span class="fc bfc" id="L442" title="All 2 branches covered.">				add(changed, wholeRow(nounOf(fieldName), changed.path, name, added ? diff.getNewValue() : diff.getOldValue(), added,</span>
+<span class="fc" id="L443">					diff.getApiCompatibilityChanges(), true, card.isRated()));</span>
+<span class="fc" id="L444">				return;</span>
+			}
+<span class="fc bfc" id="L446" title="All 4 branches covered.">			if (BooleanSchema.of(diff.getOldValue()) != null || BooleanSchema.of(diff.getNewValue()) != null) {</span>
+<span class="fc" id="L447">				String oldBoolean = BooleanSchema.of(diff.getOldValue());</span>
+<span class="pc bpc" id="L448" title="1 of 4 branches missed.">				if (oldBoolean == null || !oldBoolean.equals(BooleanSchema.of(diff.getNewValue()))) {</span>
+<span class="fc" id="L449">					value(name, location, diff.getOldValue(), diff.getNewValue(), ChangeStatus.CHANGED, diff.getApiCompatibilityChanges());</span>
+				}
+<span class="fc" id="L451">				return;</span>
 			}
 			Location childLocation;
-<span class="fc bfc" id="L441" title="All 2 branches covered.">			if (&quot;items&quot;.equals(fieldName)) {</span>
-<span class="fc" id="L442">				childLocation = location.items();</span>
-<span class="fc bfc" id="L443" title="All 6 branches covered.">			} else if (&quot;schema&quot;.equals(fieldName) || location.isRoot() &amp;&amp; isNamedByGroup(fieldName)) {</span>
-<span class="fc" id="L444">				childLocation = location;</span>
+<span class="fc bfc" id="L454" title="All 2 branches covered.">			if (&quot;items&quot;.equals(fieldName)) {</span>
+<span class="fc" id="L455">				childLocation = location.items();</span>
+<span class="fc bfc" id="L456" title="All 6 branches covered.">			} else if (&quot;schema&quot;.equals(fieldName) || location.isRoot() &amp;&amp; isNamedByGroup(fieldName)) {</span>
+<span class="fc" id="L457">				childLocation = location;</span>
 			} else {
-<span class="fc" id="L446">				childLocation = location.down(name);</span>
+<span class="fc" id="L459">				childLocation = location.down(name);</span>
 			}
-<span class="fc" id="L448">			object(diff, childLocation);</span>
-<span class="fc" id="L449">		}</span>
+<span class="fc" id="L461">			object(diff, childLocation);</span>
+<span class="fc" id="L462">		}</span>
 
 		private boolean isNamedByGroup(String fieldName) {
-<span class="fc" id="L452">			return group.equalsIgnoreCase(nounOf(fieldName));</span>
+<span class="fc" id="L465">			return group.equalsIgnoreCase(nounOf(fieldName));</span>
 		}
 
 		private void map(String fieldName, MapDiff mapDiff, Location location) {
-<span class="fc bfc" id="L456" title="All 2 branches covered.">			for (Map.Entry&lt;String, MapDiff.MapDiffEntry&gt; entry : new TreeMap&lt;&gt;(mapDiff.getMapDiffEntries()).entrySet()) {</span>
-<span class="fc" id="L457">				MapDiff.MapDiffEntry element = entry.getValue();</span>
-<span class="fc bfc" id="L458" title="All 6 branches covered.">				boolean namedByContext = TRANSPARENT_MAPS.contains(fieldName) || location.isRoot() &amp;&amp; group.equalsIgnoreCase(fieldName);</span>
-<span class="fc bfc" id="L459" title="All 2 branches covered.">				String name = namedByContext ? entry.getKey() : nounOf(fieldName) + &quot; &quot; + entry.getKey();</span>
-<span class="fc" id="L460">				StringDiff stringDiff = element.getStringDiff();</span>
-<span class="fc bfc" id="L461" title="All 2 branches covered.">				if (stringDiff != null) {</span>
-<span class="fc bfc" id="L462" title="All 2 branches covered.">					if (stringDiff.getChangeStatus() != ChangeStatus.UNCHANGED) {</span>
-<span class="fc" id="L463">						Location changed = location.down(name);</span>
-<span class="fc" id="L464">						add(changed, new Row(nounOf(fieldName), changed.path, toStatus(stringDiff.getChangeStatus()), card.isRated(),</span>
-<span class="fc" id="L465">							stringDiff.getApiCompatibilityChanges(), false, linesOf(entry.getKey(), stringDiff.getOldValue()), linesOf(entry.getKey(), stringDiff.getNewValue())));</span>
-<span class="fc" id="L466">					}</span>
+<span class="fc bfc" id="L469" title="All 2 branches covered.">			for (Map.Entry&lt;String, MapDiff.MapDiffEntry&gt; entry : new TreeMap&lt;&gt;(mapDiff.getMapDiffEntries()).entrySet()) {</span>
+<span class="fc" id="L470">				MapDiff.MapDiffEntry element = entry.getValue();</span>
+<span class="fc bfc" id="L471" title="All 6 branches covered.">				boolean namedByContext = TRANSPARENT_MAPS.contains(fieldName) || location.isRoot() &amp;&amp; group.equalsIgnoreCase(fieldName);</span>
+<span class="fc bfc" id="L472" title="All 2 branches covered.">				String name = namedByContext ? entry.getKey() : nounOf(fieldName) + &quot; &quot; + entry.getKey();</span>
+<span class="fc" id="L473">				StringDiff stringDiff = element.getStringDiff();</span>
+<span class="fc bfc" id="L474" title="All 2 branches covered.">				if (stringDiff != null) {</span>
+<span class="fc bfc" id="L475" title="All 2 branches covered.">					if (stringDiff.getChangeStatus() != ChangeStatus.UNCHANGED) {</span>
+<span class="fc" id="L476">						Location changed = location.down(name);</span>
+<span class="fc" id="L477">						add(changed, new Row(nounOf(fieldName), changed.path, toStatus(stringDiff.getChangeStatus()), card.isRated(),</span>
+<span class="fc" id="L478">							stringDiff.getApiCompatibilityChanges(), false, linesOf(entry.getKey(), stringDiff.getOldValue()), linesOf(entry.getKey(), stringDiff.getNewValue())));</span>
+<span class="fc" id="L479">					}</span>
 					continue;
 				}
-<span class="fc bfc" id="L469" title="All 2 branches covered.">				Location elementLocation = &quot;properties&quot;.equals(fieldName) ? location.property(name) : location.down(name);</span>
-<span class="fc" id="L470">				element(fieldName, entry.getKey(), elementLocation, element.getObjectDiff(), element.getChangeStatus(), element.getApiCompatibilityChanges());</span>
-<span class="fc" id="L471">			}</span>
-<span class="fc" id="L472">		}</span>
+<span class="fc bfc" id="L482" title="All 2 branches covered.">				Location elementLocation = &quot;properties&quot;.equals(fieldName) ? location.property(name) : location.down(name);</span>
+<span class="fc" id="L483">				element(fieldName, entry.getKey(), elementLocation, element.getObjectDiff(), element.getChangeStatus(), element.getApiCompatibilityChanges());</span>
+<span class="fc" id="L484">			}</span>
+<span class="fc" id="L485">		}</span>
 
 		private void list(String fieldName, String name, ListDiff listDiff, Location location) {
-<span class="pc bpc" id="L475" title="2 of 6 branches missed.">			if (listDiff.isEmpty() &amp;&amp; (listDiff.getChangeStatus() == ChangeStatus.ADDED || listDiff.getChangeStatus() == ChangeStatus.REMOVED)) {</span>
-				// the comparison does not create entries if the attribute is missing in one of the versions
-<span class="nc bnc" id="L477" title="All 2 branches missed.">				boolean added = listDiff.getChangeStatus() == ChangeStatus.ADDED;</span>
-<span class="nc bnc" id="L478" title="All 2 branches missed.">				List&lt;?&gt; list = added ? listDiff.getNewValue() : listDiff.getOldValue();</span>
-<span class="nc bnc" id="L479" title="All 2 branches missed.">				if (!list.isEmpty()) {</span>
-<span class="nc" id="L480">					Location changed = location.down(name);</span>
-<span class="nc" id="L481">					add(changed, wholeRow(name, changed.path, name, list, added, Collections.emptyList(), false, card.isRated()));</span>
-				}
-<span class="nc" id="L483">				return;</span>
+<span class="fc bfc" id="L488" title="All 2 branches covered.">			if (!listDiff.getApiCompatibilityChanges().isEmpty()) {</span>
+				// the rating concerns the whole list
+<span class="fc" id="L490">				Location changed = location.down(name);</span>
+<span class="fc" id="L491">				add(changed, new Row(name, changed.path, toStatus(listDiff.getChangeStatus()), card.isRated(), listDiff.getApiCompatibilityChanges(),</span>
+<span class="fc" id="L492">					false, linesOf(name, listDiff.getOldValue()), linesOf(name, listDiff.getNewValue())));</span>
+<span class="fc" id="L493">				return;</span>
 			}
-<span class="fc" id="L485">			int index = 0;</span>
-<span class="fc bfc" id="L486" title="All 2 branches covered.">			for (ListDiff.ListDiffEntry&lt;?&gt; entry : listDiff.getListDiffsEntries()) {</span>
-<span class="fc" id="L487">				index++;</span>
-<span class="fc" id="L488">				ChangeStatus status = entry.getChangeStatus();</span>
-<span class="fc bfc" id="L489" title="All 2 branches covered.">				if (entry.getType() == ListDiff.ListDiffEntryType.MODEL) {</span>
-<span class="fc bfc" id="L490" title="All 2 branches covered.">					Object model = entry.getNewValue() != null ? entry.getNewValue() : entry.getOldValue();</span>
-<span class="fc" id="L491">					String id = idOf(model, index);</span>
-<span class="fc bfc" id="L492" title="All 4 branches covered.">					boolean namedByContext = location.isRoot() &amp;&amp; group.equalsIgnoreCase(fieldName);</span>
-<span class="fc bfc" id="L493" title="All 2 branches covered.">					Location elementLocation = location.down(namedByContext ? id : nounOf(fieldName) + &quot; &quot; + id);</span>
-<span class="fc" id="L494">					element(fieldName, nounOf(fieldName), elementLocation, entry.getObjectDiff(), status, entry.getApiCompatibilityChanges());</span>
-<span class="fc bfc" id="L495" title="All 4 branches covered.">				} else if (status == ChangeStatus.ADDED || status == ChangeStatus.REMOVED) {</span>
-<span class="fc bfc" id="L496" title="All 2 branches covered.">					boolean added = status == ChangeStatus.ADDED;</span>
-<span class="fc bfc" id="L497" title="All 2 branches covered.">					Object value = added ? entry.getNewValue() : entry.getOldValue();</span>
-<span class="fc" id="L498">					Location changed = location.down(name).down(String.valueOf(value));</span>
-<span class="fc" id="L499">					add(changed, wholeRow(nounOf(fieldName), changed.path, name, Collections.singletonList(value), added,</span>
-<span class="fc" id="L500">						entry.getApiCompatibilityChanges(), false, card.isRated()));</span>
+<span class="fc bfc" id="L495" title="All 6 branches covered.">			if (listDiff.isEmpty() &amp;&amp; (listDiff.getChangeStatus() == ChangeStatus.ADDED || listDiff.getChangeStatus() == ChangeStatus.REMOVED)) {</span>
+				// the comparison does not create entries if the attribute is missing in one of the versions
+<span class="fc bfc" id="L497" title="All 2 branches covered.">				boolean added = listDiff.getChangeStatus() == ChangeStatus.ADDED;</span>
+<span class="fc bfc" id="L498" title="All 2 branches covered.">				List&lt;?&gt; list = added ? listDiff.getNewValue() : listDiff.getOldValue();</span>
+<span class="pc bpc" id="L499" title="1 of 2 branches missed.">				if (!list.isEmpty()) {</span>
+<span class="fc" id="L500">					Location changed = location.down(name);</span>
+<span class="fc" id="L501">					add(changed, wholeRow(name, changed.path, name, list, added, Collections.emptyList(), false, card.isRated()));</span>
 				}
-<span class="fc" id="L502">			}</span>
-<span class="fc" id="L503">		}</span>
+<span class="fc" id="L503">				return;</span>
+			}
+<span class="fc" id="L505">			int index = 0;</span>
+<span class="fc bfc" id="L506" title="All 2 branches covered.">			for (ListDiff.ListDiffEntry&lt;?&gt; entry : listDiff.getListDiffsEntries()) {</span>
+<span class="fc" id="L507">				index++;</span>
+<span class="fc" id="L508">				ChangeStatus status = entry.getChangeStatus();</span>
+<span class="fc bfc" id="L509" title="All 2 branches covered.">				if (entry.getType() == ListDiff.ListDiffEntryType.MODEL) {</span>
+<span class="fc bfc" id="L510" title="All 2 branches covered.">					Object model = entry.getNewValue() != null ? entry.getNewValue() : entry.getOldValue();</span>
+<span class="fc" id="L511">					String id = idOf(model, index);</span>
+<span class="fc bfc" id="L512" title="All 4 branches covered.">					boolean namedByContext = location.isRoot() &amp;&amp; group.equalsIgnoreCase(fieldName);</span>
+<span class="fc bfc" id="L513" title="All 2 branches covered.">					Location elementLocation = location.down(namedByContext ? id : nounOf(fieldName) + &quot; &quot; + id);</span>
+<span class="fc" id="L514">					element(fieldName, nounOf(fieldName), elementLocation, entry.getObjectDiff(), status, entry.getApiCompatibilityChanges());</span>
+<span class="fc bfc" id="L515" title="All 4 branches covered.">				} else if (status == ChangeStatus.ADDED || status == ChangeStatus.REMOVED) {</span>
+<span class="fc bfc" id="L516" title="All 2 branches covered.">					boolean added = status == ChangeStatus.ADDED;</span>
+<span class="fc bfc" id="L517" title="All 2 branches covered.">					Object value = added ? entry.getNewValue() : entry.getOldValue();</span>
+<span class="fc" id="L518">					Location changed = location.down(name).down(String.valueOf(value));</span>
+<span class="fc" id="L519">					add(changed, wholeRow(nounOf(fieldName), changed.path, name, Collections.singletonList(value), added,</span>
+<span class="fc" id="L520">						entry.getApiCompatibilityChanges(), false, card.isRated()));</span>
+				}
+<span class="fc" id="L522">			}</span>
+<span class="fc" id="L523">		}</span>
 
 		private void element(String fieldName, String key, Location location, ObjectDiff diff, ChangeStatus status, List&lt;ApiCompatibilityChange&gt; changes) {
-<span class="fc bfc" id="L506" title="All 4 branches covered.">			if (status == ChangeStatus.ADDED || status == ChangeStatus.REMOVED) {</span>
-<span class="fc bfc" id="L507" title="All 2 branches covered.">				boolean added = status == ChangeStatus.ADDED;</span>
-<span class="fc bfc" id="L508" title="All 2 branches covered.">				add(location, wholeRow(nounOf(fieldName), location.path, key, added ? diff.getNewValue() : diff.getOldValue(), added, changes, true, card.isRated()));</span>
-<span class="fc" id="L509">			} else {</span>
-<span class="fc" id="L510">				object(diff, location);</span>
+<span class="fc bfc" id="L526" title="All 4 branches covered.">			if (status == ChangeStatus.ADDED || status == ChangeStatus.REMOVED) {</span>
+<span class="fc bfc" id="L527" title="All 2 branches covered.">				boolean added = status == ChangeStatus.ADDED;</span>
+<span class="fc bfc" id="L528" title="All 2 branches covered.">				add(location, wholeRow(nounOf(fieldName), location.path, key, added ? diff.getNewValue() : diff.getOldValue(), added, changes, true, card.isRated()));</span>
+<span class="fc" id="L529">			} else {</span>
+<span class="fc" id="L530">				object(diff, location);</span>
 			}
-<span class="fc" id="L512">		}</span>
+<span class="fc" id="L532">		}</span>
 
 		private static String idOf(Object model, int index) {
-<span class="fc bfc" id="L515" title="All 2 branches covered.">			for (String candidate : Arrays.asList(&quot;name&quot;, &quot;messageId&quot;, &quot;title&quot;, &quot;url&quot;, &quot;ref&quot;)) {</span>
-<span class="fc bfc" id="L516" title="All 2 branches covered.">				for (Field field : ModelLines.fieldsOf(model.getClass())) {</span>
-<span class="fc bfc" id="L517" title="All 4 branches covered.">					if (field.getName().equals(candidate) &amp;&amp; ModelLines.valueOf(field, model) != null) {</span>
-<span class="fc" id="L518">						String id = String.valueOf(ModelLines.valueOf(field, model));</span>
-<span class="pc bpc" id="L519" title="1 of 4 branches missed.">						boolean hasIn = model instanceof Parameter &amp;&amp; ((Parameter) model).getIn() != null;</span>
-<span class="fc bfc" id="L520" title="All 2 branches covered.">						return hasIn ? id + &quot; (&quot; + ((Parameter) model).getIn() + &quot;)&quot; : id;</span>
+<span class="fc bfc" id="L535" title="All 2 branches covered.">			for (String candidate : Arrays.asList(&quot;name&quot;, &quot;messageId&quot;, &quot;title&quot;, &quot;url&quot;, &quot;ref&quot;)) {</span>
+<span class="fc bfc" id="L536" title="All 2 branches covered.">				for (Field field : ModelLines.fieldsOf(model.getClass())) {</span>
+<span class="fc bfc" id="L537" title="All 4 branches covered.">					if (field.getName().equals(candidate) &amp;&amp; ModelLines.valueOf(field, model) != null) {</span>
+<span class="fc" id="L538">						String id = String.valueOf(ModelLines.valueOf(field, model));</span>
+<span class="pc bpc" id="L539" title="1 of 4 branches missed.">						boolean hasIn = model instanceof Parameter &amp;&amp; ((Parameter) model).getIn() != null;</span>
+<span class="fc bfc" id="L540" title="All 2 branches covered.">						return hasIn ? id + &quot; (&quot; + ((Parameter) model).getIn() + &quot;)&quot; : id;</span>
 					}
-<span class="fc" id="L522">				}</span>
-<span class="fc" id="L523">			}</span>
-<span class="fc" id="L524">			return &quot;#&quot; + index;</span>
+<span class="fc" id="L542">				}</span>
+<span class="fc" id="L543">			}</span>
+<span class="fc" id="L544">			return &quot;#&quot; + index;</span>
 		}
 
 		private static Status toStatus(ChangeStatus status) {
-<span class="fc bfc" id="L528" title="All 3 branches covered.">			switch (status) {</span>
+<span class="fc bfc" id="L548" title="All 3 branches covered.">			switch (status) {</span>
 				case ADDED:
-<span class="fc" id="L530">					return Status.NEW;</span>
+<span class="fc" id="L550">					return Status.NEW;</span>
 				case REMOVED:
-<span class="fc" id="L532">					return Status.REMOVED;</span>
+<span class="fc" id="L552">					return Status.REMOVED;</span>
 				default:
-<span class="fc" id="L534">					return Status.MODIFIED;</span>
+<span class="fc" id="L554">					return Status.MODIFIED;</span>
 			}
 		}
 	}

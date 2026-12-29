@@ -36,10 +36,10 @@ import java.util.stream.Stream;
 
 <span class="fc" id="L37">	private final List&lt;Card&gt; cards = new ArrayList&lt;&gt;();</span>
 <span class="fc" id="L38">	private String specification = &quot;&quot;;</span>
-<span class="fc" id="L39">	private String oldSpecificationVersion;</span>
-<span class="fc" id="L40">	private String newSpecificationVersion;</span>
-<span class="fc" id="L41">	private String oldApiVersion;</span>
-<span class="fc" id="L42">	private String newApiVersion;</span>
+	private String oldSpecificationVersion;
+	private String newSpecificationVersion;
+	private String oldApiVersion;
+	private String newApiVersion;
 
 	void setSpecification(String name, String oldVersion, String newVersion) {
 <span class="fc" id="L45">		this.specification = name;</span>
@@ -75,12 +75,12 @@ import java.util.stream.Stream;
 	@Getter
 	public static class Card {
 		/** e.g. operation, channel, schema */
-<span class="fc" id="L78">		private final String kind;</span>
+		private final String kind;
 		/** muted part of the title, e.g. the HTTP method */
-<span class="fc" id="L80">		private final String prefix;</span>
-<span class="fc" id="L81">		private final String name;</span>
-<span class="fc" id="L82">		private final Status status;</span>
-<span class="fc" id="L83">		private final boolean rated;</span>
+		private final String prefix;
+		private final String name;
+		private final Status status;
+		private final boolean rated;
 <span class="fc" id="L84">		private final List&lt;Group&gt; groups = new ArrayList&lt;&gt;();</span>
 
 <span class="fc" id="L86">		Card(String kind, String prefix, String name, Status status, boolean rated) {</span>
@@ -125,7 +125,7 @@ import java.util.stream.Stream;
 
 	@Getter
 	public static class Group {
-<span class="fc" id="L128">		private final String title;</span>
+		private final String title;
 <span class="fc" id="L129">		private final List&lt;Row&gt; rows = new ArrayList&lt;&gt;();</span>
 
 <span class="fc" id="L131">		Group(String title) {</span>
@@ -136,20 +136,20 @@ import java.util.stream.Stream;
 	@Getter
 	public static class Row {
 		/** what has changed, e.g. property, response, description */
-<span class="fc" id="L139">		private final String noun;</span>
+		private final String noun;
 		/** where it has changed, e.g. 200 › application/json › name.maxLength */
-<span class="fc" id="L141">		private final String member;</span>
-<span class="fc" id="L142">		private final Status status;</span>
-<span class="fc" id="L143">		private final Severity severity;</span>
-<span class="fc" id="L144">		private final List&lt;ApiCompatibilityChange&gt; changes;</span>
+		private final String member;
+		private final Status status;
+		private final Severity severity;
+		private final List&lt;ApiCompatibilityChange&gt; changes;
 		/** true for a part of the specification with own attributes, false for a single value */
-<span class="fc" id="L146">		private final boolean element;</span>
-<span class="fc" id="L147">		private final List&lt;String&gt; oldLines;</span>
-<span class="fc" id="L148">		private final List&lt;String&gt; newLines;</span>
+		private final boolean element;
+		private final List&lt;String&gt; oldLines;
+		private final List&lt;String&gt; newLines;
 		/** true if this is the change of the definition of a component, which is rated where the component is used */
-<span class="fc" id="L150">		private final boolean component;</span>
+		private final boolean component;
 		/** the places where the changed component is used, the most severe ones first */
-<span class="fc" id="L152">		private final List&lt;Usage&gt; usages;</span>
+		private final List&lt;Usage&gt; usages;
 
 		Row(String noun, String member, Status status, boolean rated, List&lt;ApiCompatibilityChange&gt; changes, boolean element,
 <span class="fc" id="L155">			List&lt;String&gt; oldLines, List&lt;String&gt; newLines) {</span>
@@ -199,11 +199,11 @@ import java.util.stream.Stream;
 	@Getter
 	public static class Usage {
 		/** title of the card, e.g. GET /pets */
-<span class="fc" id="L202">		private final String title;</span>
+		private final String title;
 		/** place within the card, e.g. Responses › 200 › application/json */
-<span class="fc" id="L204">		private final String place;</span>
+		private final String place;
 		/** the change at this place */
-<span class="fc" id="L206">		private final Row row;</span>
+		private final Row row;
 
 <span class="fc" id="L208">		Usage(String title, String place, Row row) {</span>
 <span class="fc" id="L209">			this.title = title;</span>

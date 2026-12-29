@@ -13,20 +13,20 @@ import java.util.List;
 import java.util.Map;
 
 @Getter
-<span class="pc" id="L16">@Setter</span>
-<span class="nc" id="L17">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L18">public class OpenApi implements Api, Model {</span>
-<span class="fc" id="L19">	private String openapi;</span>
-<span class="fc" id="L20">	private Info info;</span>
-<span class="nc" id="L21">	private String jsonSchemaDialect;</span>
+	private String openapi;
+	private Info info;
+	private String jsonSchemaDialect;
 <span class="fc" id="L22">	private List&lt;Server&gt; servers = new ArrayList&lt;&gt;();</span>
 <span class="fc" id="L23">	private Map&lt;String, PathItem&gt; paths = new HashMap&lt;&gt;();</span>
-<span class="pc" id="L24">	private Map&lt;String, PathItem&gt; webhooks = new HashMap&lt;&gt;();</span>
-<span class="nc" id="L25">	private Components components;</span>
+<span class="fc" id="L24">	private Map&lt;String, PathItem&gt; webhooks = new HashMap&lt;&gt;();</span>
+	private Components components;
 	/** The alternative security requirements, each formatted like &lt;code&gt;scheme: [scope1, scope2]&lt;/code&gt;. */
 <span class="fc" id="L27">	@JsonDeserialize(contentUsing = SecurityRequirementDeserializer.class)</span>
-<span class="nc" id="L28">	private List&lt;String&gt; security = new ArrayList&lt;&gt;();</span>
-<span class="nc" id="L29">	private List&lt;Tag&gt; tags;</span>
-<span class="nc" id="L30">	private ExternalDocumentation externalDocs;</span>
+	private List&lt;String&gt; security = new ArrayList&lt;&gt;();
+	private List&lt;Tag&gt; tags;
+	private ExternalDocumentation externalDocs;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

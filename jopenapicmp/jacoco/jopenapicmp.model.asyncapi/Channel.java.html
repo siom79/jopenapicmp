@@ -14,25 +14,25 @@ import java.util.List;
 import java.util.Map;
 
 @Getter
-<span class="pc" id="L17">@Setter</span>
-<span class="nc" id="L18">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L19">public class Channel implements Reference, Model {</span>
-<span class="fc" id="L20">    private String address;</span>
+    private String address;
 <span class="fc" id="L21">	@Version(since = Version.Versions.V3_0_0)</span>
-<span class="fc" id="L22">    private Map&lt;String, Message&gt; messages = new HashMap&lt;&gt;();</span>
-<span class="nc" id="L23">    private String title;</span>
-<span class="nc" id="L24">    private String summary;</span>
-<span class="nc" id="L25">    private String description;</span>
-<span class="pc" id="L26">    private List&lt;Reference&gt; servers = new ArrayList&lt;&gt;();</span>
-<span class="pc" id="L27">    private Map&lt;String, Parameter&gt; parameters = new HashMap&lt;&gt;();</span>
-<span class="pc" id="L28">    private List&lt;Tag&gt; tags = new ArrayList&lt;&gt;();</span>
-<span class="nc" id="L29">    private ExternalDocumentation externalDocs;</span>
-<span class="nc" id="L30">    private ChannelBinding bindings;</span>
+    private Map&lt;String, Message&gt; messages = new HashMap&lt;&gt;();
+    private String title;
+    private String summary;
+    private String description;
+<span class="fc" id="L26">    private List&lt;Reference&gt; servers = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L27">    private Map&lt;String, Parameter&gt; parameters = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L28">    private List&lt;Tag&gt; tags = new ArrayList&lt;&gt;();</span>
+    private ExternalDocumentation externalDocs;
+    private ChannelBinding bindings;
     @JsonProperty(&quot;$ref&quot;)
-<span class="nc" id="L32">    private String ref;</span>
+    private String ref;
     @Version(until = Version.Versions.V2_6_0)
-<span class="fc" id="L34">    private Operation subscribe;</span>
+    private Operation subscribe;
     @Version(until = Version.Versions.V2_6_0)
-<span class="nc" id="L36">    private Operation publish;</span>
+    private Operation publish;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

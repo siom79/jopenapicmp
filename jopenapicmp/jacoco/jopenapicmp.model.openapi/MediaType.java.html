@@ -11,14 +11,14 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Getter
-<span class="pc" id="L14">@Setter</span>
-<span class="nc" id="L15">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L16">public class MediaType implements Model {</span>
-<span class="fc" id="L17">	private Schema schema;</span>
+	private Schema schema;
 	/** a single value or JSON */
 	@JsonDeserialize(using = JsonTextDeserializer.class)
-<span class="nc" id="L20">	private String example;</span>
-<span class="pc" id="L21">	private Map&lt;String, Example&gt; examples = new HashMap&lt;&gt;();</span>
-<span class="pc" id="L22">	private Map&lt;String, Encoding&gt; encoding = new HashMap&lt;&gt;();</span>
+	private String example;
+<span class="fc" id="L21">	private Map&lt;String, Example&gt; examples = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L22">	private Map&lt;String, Encoding&gt; encoding = new HashMap&lt;&gt;();</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

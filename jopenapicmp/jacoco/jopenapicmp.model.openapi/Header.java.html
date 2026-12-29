@@ -6,12 +6,14 @@ import lombok.Setter;
 import lombok.ToString;
 
 @Getter
-<span class="nc" id="L9">@Setter</span>
-<span class="nc" id="L10">@ToString</span>
-<span class="nc" id="L11">public class Header implements Model {</span>
-<span class="nc" id="L12">	private String description;</span>
-<span class="nc" id="L13">	private Schema schema;</span>
-<span class="nc" id="L14">	private boolean required;</span>
-<span class="nc" id="L15">	private boolean deprecated;</span>
+@Setter
+@ToString
+<span class="fc" id="L11">public class Header implements Model {</span>
+	private String description;
+	private Schema schema;
+	private boolean required;
+	/** a boolean */
+	private String explode;
+	private boolean deprecated;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

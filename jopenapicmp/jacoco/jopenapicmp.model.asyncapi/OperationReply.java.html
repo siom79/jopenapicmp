@@ -10,12 +10,12 @@ import lombok.ToString;
 import java.util.List;
 
 @Getter
-<span class="nc" id="L13">@Setter</span>
-<span class="nc" id="L14">@ToString</span>
+@Setter
+@ToString
 <span class="nc" id="L15">public class OperationReply implements Reference, Model {</span>
-<span class="nc" id="L16">    private OperationReplyAddress address;</span>
-<span class="nc" id="L17">    private List&lt;String&gt; messages;</span>
+    private OperationReplyAddress address;
+    private List&lt;String&gt; messages;
     @JsonProperty(&quot;$ref&quot;)
-<span class="nc" id="L19">    private String ref;</span>
+    private String ref;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

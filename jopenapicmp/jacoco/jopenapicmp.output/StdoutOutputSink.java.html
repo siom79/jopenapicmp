@@ -71,80 +71,95 @@ public class StdoutOutputSink implements OutputSink {
 
 	@Override
 	public void listDiffStart(Indent indent, String key, ChangeStatus changeStatus) {
-<span class="fc" id="L74">		sb.append(indent(indent)).append(key).append(&quot;:&quot;).append(changeStatus(changeStatus, null)).append(&quot;\n&quot;);</span>
+<span class="fc" id="L74">		listDiffStart(indent, key, changeStatus, null);</span>
 <span class="fc" id="L75">	}</span>
 
 	@Override
-	public void listDiffEntryString(Indent indent, Object s, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
-<span class="fc" id="L79">		sb.append(indent(indent)).append(&quot;- &quot;).append(s).append(changeStatus(changeStatus, hasCompatibilityChanges)).append(&quot;\n&quot;);</span>
+	public void listDiffStart(Indent indent, String key, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+<span class="fc" id="L79">		sb.append(indent(indent)).append(key).append(&quot;:&quot;).append(changeStatus(changeStatus, hasCompatibilityChanges)).append(&quot;\n&quot;);</span>
 <span class="fc" id="L80">	}</span>
 
 	@Override
+	public void listDiffEntryString(Indent indent, Object s, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+<span class="fc" id="L84">		sb.append(indent(indent)).append(&quot;- &quot;).append(s).append(changeStatus(changeStatus, hasCompatibilityChanges)).append(&quot;\n&quot;);</span>
+<span class="fc" id="L85">	}</span>
+
+	@Override
 	public void listDiffEntryMap(Indent indent) {
-<span class="nc" id="L84">		sb.append(indent(indent)).append(&quot;- &quot;);</span>
-<span class="nc" id="L85">	}</span>
+<span class="nc" id="L89">		sb.append(indent(indent)).append(&quot;- &quot;);</span>
+<span class="nc" id="L90">	}</span>
 
 	@Override
 	public void listDiffModelStart(Indent indent) {
-<span class="fc" id="L89">		sb.append(indent(indent)).append(&quot;- &quot;);</span>
-<span class="fc" id="L90">	}</span>
+<span class="fc" id="L94">		sb.append(indent(indent)).append(&quot;- &quot;);</span>
+<span class="fc" id="L95">	}</span>
+
+	@Override
+	public boolean listDiffModelStart(Indent indent, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+<span class="fc bfc" id="L99" title="All 2 branches covered.">		if (hasCompatibilityChanges.getApiCompatibilityChanges().isEmpty()) {</span>
+<span class="fc" id="L100">			listDiffModelStart(indent);</span>
+<span class="fc" id="L101">			return true;</span>
+		}
+<span class="fc" id="L103">		sb.append(indent(indent)).append(&quot;-&quot;).append(changeStatus(changeStatus, hasCompatibilityChanges)).append(&quot;\n&quot;);</span>
+<span class="fc" id="L104">		return false;</span>
+	}
 
 	@Override
 	public void objectDiffStart(Indent indent, String key, ChangeStatus changeStatus) {
-<span class="nc" id="L94">		objectDiffStart(indent, key, changeStatus, null);</span>
-<span class="nc" id="L95">	}</span>
+<span class="fc" id="L109">		objectDiffStart(indent, key, changeStatus, null);</span>
+<span class="fc" id="L110">	}</span>
 
 	@Override
 	public void objectDiffStart(Indent indent, String key, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
-<span class="fc" id="L99">		sb.append(indent(indent)).append(key).append(&quot;:&quot;).append(changeStatus(changeStatus, hasCompatibilityChanges)).append(&quot;\n&quot;);</span>
-<span class="fc" id="L100">	}</span>
+<span class="fc" id="L114">		sb.append(indent(indent)).append(key).append(&quot;:&quot;).append(changeStatus(changeStatus, hasCompatibilityChanges)).append(&quot;\n&quot;);</span>
+<span class="fc" id="L115">	}</span>
 
 	private String indent(Indent indent) {
-<span class="fc bfc" id="L103" title="All 2 branches covered.">		if (indent.nextTimeNoIndent) {</span>
-<span class="fc" id="L104">			indent.nextTimeNoIndent = false;</span>
-<span class="fc" id="L105">			return &quot;&quot;;</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">		if (indent.nextTimeNoIndent) {</span>
+<span class="fc" id="L119">			indent.nextTimeNoIndent = false;</span>
+<span class="fc" id="L120">			return &quot;&quot;;</span>
 		}
-<span class="fc" id="L107">		return &quot; &quot;.repeat(indent.indent);</span>
+<span class="fc" id="L122">		return &quot; &quot;.repeat(indent.indent);</span>
 	}
 
 	private String changeStatus(ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
-<span class="fc" id="L111">		return changeStatus(changeStatus, null, hasCompatibilityChanges);</span>
+<span class="fc" id="L126">		return changeStatus(changeStatus, null, hasCompatibilityChanges);</span>
 	}
 
 	private String changeStatus(ChangeStatus changeStatus, Object oldValue, HasCompatibilityChanges hasCompatibilityChanges) {
-<span class="fc" id="L115">		boolean compatibilityChanges = false;</span>
-<span class="fc bfc" id="L116" title="All 2 branches covered.">		if (hasCompatibilityChanges != null) {</span>
-<span class="fc" id="L117">			compatibilityChanges = hasCompatibilityChanges.getApiCompatibilityChanges().stream()</span>
-<span class="pc bpc" id="L118" title="1 of 4 branches missed.">					.anyMatch(acc -&gt; !acc.isBackwardCompatible() || !acc.isForwardCompatible());</span>
+<span class="fc" id="L130">		boolean compatibilityChanges = false;</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">		if (hasCompatibilityChanges != null) {</span>
+<span class="fc" id="L132">			compatibilityChanges = hasCompatibilityChanges.getApiCompatibilityChanges().stream()</span>
+<span class="fc bfc" id="L133" title="All 4 branches covered.">					.anyMatch(acc -&gt; !acc.isBackwardCompatible() || !acc.isForwardCompatible());</span>
 		}
-<span class="fc" id="L120">		String retVal = &quot; # &quot;;</span>
-<span class="fc bfc" id="L121" title="All 2 branches covered.">		if (compatibilityChanges) {</span>
-<span class="fc" id="L122">			retVal += &quot;!&quot;;</span>
+<span class="fc" id="L135">		String retVal = &quot; # &quot;;</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">		if (compatibilityChanges) {</span>
+<span class="fc" id="L137">			retVal += &quot;!&quot;;</span>
 		}
-<span class="pc bpc" id="L124" title="1 of 5 branches missed.">		switch (changeStatus) {</span>
+<span class="pc bpc" id="L139" title="1 of 5 branches missed.">		switch (changeStatus) {</span>
 			case UNCHANGED:
-<span class="fc" id="L126">				retVal += &quot;===&quot;;</span>
-<span class="fc" id="L127">				break;</span>
+<span class="fc" id="L141">				retVal += &quot;===&quot;;</span>
+<span class="fc" id="L142">				break;</span>
 			case ADDED:
-<span class="fc" id="L129">				retVal += &quot;+++&quot;;</span>
-<span class="fc" id="L130">				break;</span>
+<span class="fc" id="L144">				retVal += &quot;+++&quot;;</span>
+<span class="fc" id="L145">				break;</span>
 			case REMOVED:
-<span class="fc" id="L132">				retVal += &quot;---&quot;;</span>
-<span class="fc" id="L133">				break;</span>
+<span class="fc" id="L147">				retVal += &quot;---&quot;;</span>
+<span class="fc" id="L148">				break;</span>
 			case CHANGED:
-<span class="fc" id="L135">				retVal += &quot;***&quot;;</span>
-<span class="fc" id="L136">				break;</span>
+<span class="fc" id="L150">				retVal += &quot;***&quot;;</span>
+<span class="fc" id="L151">				break;</span>
 			default:
-<span class="nc" id="L138">				throw new JAsyncApiCmpTechnicalException(&quot;Unkonwn value: &quot; + changeStatus);</span>
+<span class="nc" id="L153">				throw new JAsyncApiCmpTechnicalException(&quot;Unkonwn value: &quot; + changeStatus);</span>
 		}
-<span class="fc bfc" id="L140" title="All 2 branches covered.">		if (oldValue != null) {</span>
-<span class="fc" id="L141">			retVal += &quot; old: &quot; + oldValue;</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">		if (oldValue != null) {</span>
+<span class="fc" id="L156">			retVal += &quot; old: &quot; + oldValue;</span>
 		}
-<span class="fc bfc" id="L143" title="All 4 branches covered.">		if (hasCompatibilityChanges != null &amp;&amp; !hasCompatibilityChanges.getApiCompatibilityChanges().isEmpty()) {</span>
-<span class="pc bpc" id="L144" title="1 of 2 branches missed.">			retVal += &quot;, compatibility change&quot; + (hasCompatibilityChanges.getApiCompatibilityChanges().size() &gt; 1 ? &quot;s&quot; : &quot;&quot;) + &quot;: &quot;;</span>
-<span class="fc" id="L145">			retVal += hasCompatibilityChanges.getApiCompatibilityChanges().stream().map(Enum::name).collect(Collectors.joining(&quot;,&quot;));</span>
+<span class="fc bfc" id="L158" title="All 4 branches covered.">		if (hasCompatibilityChanges != null &amp;&amp; !hasCompatibilityChanges.getApiCompatibilityChanges().isEmpty()) {</span>
+<span class="pc bpc" id="L159" title="1 of 2 branches missed.">			retVal += &quot;, compatibility change&quot; + (hasCompatibilityChanges.getApiCompatibilityChanges().size() &gt; 1 ? &quot;s&quot; : &quot;&quot;) + &quot;: &quot;;</span>
+<span class="fc" id="L160">			retVal += hasCompatibilityChanges.getApiCompatibilityChanges().stream().map(Enum::name).collect(Collectors.joining(&quot;,&quot;));</span>
 		}
-<span class="fc" id="L147">		return retVal;</span>
+<span class="fc" id="L162">		return retVal;</span>
 	}
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

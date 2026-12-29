@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RecursiveReferenceLinker.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.parser</a> &gt; <span class="el_source">RecursiveReferenceLinker.java</span></div><h1>RecursiveReferenceLinker.java</h1><pre class="source lang-java linenums">package jopenapicmp.parser;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jopenapicmp.JAsyncApiCmpTechnicalException;
+import jopenapicmp.JAsyncApiCmpUserException;
+import jopenapicmp.model.Model;
+import jopenapicmp.model.Reference;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Connects the schemas that are recursive references with the schemas they refer to.
+ */
+class RecursiveReferenceLinker {
+	private final ObjectMapper mapper;
+	private final Documents documents;
+	private final Set&lt;String&gt; recursiveReferences;
+<span class="fc" id="L27">	private final Map&lt;List&lt;Object&gt;, Model&gt; targets = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L28">	private final Set&lt;Object&gt; visited = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
+
+<span class="fc" id="L30">	RecursiveReferenceLinker(ObjectMapper mapper, Documents documents, Set&lt;String&gt; recursiveReferences) {</span>
+<span class="fc" id="L31">		this.mapper = mapper;</span>
+<span class="fc" id="L32">		this.documents = documents;</span>
+<span class="fc" id="L33">		this.recursiveReferences = recursiveReferences;</span>
+<span class="fc" id="L34">	}</span>
+
+	void link(Object value) throws JsonProcessingException {
+<span class="fc bfc" id="L37" title="All 2 branches covered.">		if (value instanceof Map) {</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">			for (Object element : ((Map&lt;?, ?&gt;) value).values()) {</span>
+<span class="fc" id="L39">				link(element);</span>
+<span class="fc" id="L40">			}</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">		} else if (value instanceof Collection) {</span>
+<span class="fc bfc" id="L42" title="All 2 branches covered.">			for (Object element : (Collection&lt;?&gt;) value) {</span>
+<span class="fc" id="L43">				link(element);</span>
+<span class="fc" id="L44">			}</span>
+<span class="pc bpc" id="L45" title="1 of 4 branches missed.">		} else if (value instanceof Model &amp;&amp; visited.add(value)) {</span>
+<span class="fc bfc" id="L46" title="All 4 branches covered.">			if (value instanceof Reference &amp;&amp; recursiveReferences.contains(((Reference) value).getRef())) {</span>
+<span class="fc" id="L47">				linkReference((Reference) value);</span>
+			}
+<span class="fc bfc" id="L49" title="All 2 branches covered.">			for (Class&lt;?&gt; c = value.getClass(); c != Object.class; c = c.getSuperclass()) {</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">				for (Field field : c.getDeclaredFields()) {</span>
+<span class="pc bpc" id="L51" title="1 of 4 branches missed.">					if (!Modifier.isStatic(field.getModifiers()) &amp;&amp; !Modifier.isTransient(field.getModifiers())) {</span>
+<span class="fc" id="L52">						link(valueOf(field, value));</span>
+					}
+				}
+			}
+		}
+<span class="fc" id="L57">	}</span>
+
+	private void linkReference(Reference reference) throws JsonProcessingException {
+<span class="fc bfc" id="L60" title="All 2 branches covered.">		if (reference instanceof jopenapicmp.model.openapi.Schema) {</span>
+<span class="fc" id="L61">			((jopenapicmp.model.openapi.Schema) reference).setTarget(targetOf(reference.getRef(), jopenapicmp.model.openapi.Schema.class));</span>
+<span class="pc bpc" id="L62" title="1 of 2 branches missed.">		} else if (reference instanceof jopenapicmp.model.asyncapi.Schema) {</span>
+<span class="fc" id="L63">			((jopenapicmp.model.asyncapi.Schema) reference).setTarget(targetOf(reference.getRef(), jopenapicmp.model.asyncapi.Schema.class));</span>
+		} else {
+<span class="nc" id="L65">			throw new JAsyncApiCmpUserException(&quot;Recursion is only supported for schemas: &quot; + reference.getRef());</span>
+		}
+<span class="fc" id="L67">	}</span>
+
+	private &lt;T extends Model&gt; T targetOf(String reference, Class&lt;T&gt; type) throws JsonProcessingException {
+<span class="fc" id="L70">		List&lt;Object&gt; key = List.of(reference, type);</span>
+<span class="fc" id="L71">		Model target = targets.get(key);</span>
+<span class="fc bfc" id="L72" title="All 2 branches covered.">		if (target == null) {</span>
+<span class="fc" id="L73">			target = mapper.treeToValue(documents.find(reference), type);</span>
+<span class="fc" id="L74">			targets.put(key, target);</span>
+<span class="fc" id="L75">			link(target);</span>
+		}
+<span class="fc" id="L77">		return type.cast(target);</span>
+	}
+
+	private static Object valueOf(Field field, Object model) {
+		try {
+<span class="fc" id="L82">			field.setAccessible(true);</span>
+<span class="fc" id="L83">			return field.get(model);</span>
+<span class="nc" id="L84">		} catch (IllegalAccessException e) {</span>
+<span class="nc" id="L85">			throw new JAsyncApiCmpTechnicalException(&quot;Failed to access field: &quot; + e.getMessage(), e);</span>
+		}
+	}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

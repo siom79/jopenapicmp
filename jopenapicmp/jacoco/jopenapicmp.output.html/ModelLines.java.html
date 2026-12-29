@@ -3,7 +3,9 @@
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
 import jopenapicmp.JAsyncApiCmpTechnicalException;
+import jopenapicmp.model.BooleanSchema;
 import jopenapicmp.model.Model;
+import jopenapicmp.model.openapi.Callback;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
@@ -26,85 +28,96 @@ final class ModelLines {
 
 	/** The name of the attribute as it is written in the specification. */
 	static String nameOf(Field field) {
-<span class="fc" id="L29">		JsonProperty jsonProperty = field.getAnnotation(JsonProperty.class);</span>
-<span class="pc bpc" id="L30" title="1 of 4 branches missed.">		return jsonProperty != null &amp;&amp; !jsonProperty.value().isEmpty() ? jsonProperty.value() : field.getName();</span>
+<span class="fc" id="L31">		JsonProperty jsonProperty = field.getAnnotation(JsonProperty.class);</span>
+<span class="pc bpc" id="L32" title="1 of 4 branches missed.">		return jsonProperty != null &amp;&amp; !jsonProperty.value().isEmpty() ? jsonProperty.value() : field.getName();</span>
 	}
 
 	/** All fields of the model including the inherited ones. */
 	static List&lt;Field&gt; fieldsOf(Class&lt;?&gt; type) {
-<span class="fc" id="L35">		List&lt;Field&gt; fields = new ArrayList&lt;&gt;();</span>
-<span class="pc bpc" id="L36" title="1 of 4 branches missed.">		for (Class&lt;?&gt; c = type; c != null &amp;&amp; c != Object.class; c = c.getSuperclass()) {</span>
-<span class="fc bfc" id="L37" title="All 2 branches covered.">			for (Field field : c.getDeclaredFields()) {</span>
-<span class="pc bpc" id="L38" title="2 of 4 branches missed.">				if (!Modifier.isStatic(field.getModifiers()) &amp;&amp; !field.isSynthetic()) {</span>
-<span class="fc" id="L39">					fields.add(field);</span>
+<span class="fc" id="L37">		List&lt;Field&gt; fields = new ArrayList&lt;&gt;();</span>
+<span class="pc bpc" id="L38" title="1 of 4 branches missed.">		for (Class&lt;?&gt; c = type; c != null &amp;&amp; c != Object.class; c = c.getSuperclass()) {</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">			for (Field field : c.getDeclaredFields()) {</span>
+<span class="pc bpc" id="L40" title="2 of 6 branches missed.">				if (!Modifier.isStatic(field.getModifiers()) &amp;&amp; !Modifier.isTransient(field.getModifiers()) &amp;&amp; !field.isSynthetic()) {</span>
+<span class="fc" id="L41">					fields.add(field);</span>
 				}
 			}
 		}
-<span class="fc" id="L43">		return fields;</span>
+<span class="fc" id="L45">		return fields;</span>
 	}
 
 	static Object valueOf(Field field, Object model) {
 		try {
-<span class="fc" id="L48">			field.setAccessible(true);</span>
-<span class="fc" id="L49">			return field.get(model);</span>
-<span class="nc" id="L50">		} catch (IllegalAccessException e) {</span>
-<span class="nc" id="L51">			throw new JAsyncApiCmpTechnicalException(&quot;Failed to access field: &quot; + e.getMessage(), e);</span>
+<span class="fc" id="L50">			field.setAccessible(true);</span>
+<span class="fc" id="L51">			return field.get(model);</span>
+<span class="nc" id="L52">		} catch (IllegalAccessException e) {</span>
+<span class="nc" id="L53">			throw new JAsyncApiCmpTechnicalException(&quot;Failed to access field: &quot; + e.getMessage(), e);</span>
 		}
 	}
 
 	static List&lt;String&gt; of(String key, Object value) {
-<span class="fc" id="L56">		List&lt;String&gt; lines = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L57">		append(lines, &quot;&quot;, key, value);</span>
-<span class="fc" id="L58">		return lines;</span>
+<span class="fc" id="L58">		List&lt;String&gt; lines = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L59">		append(lines, &quot;&quot;, key, value);</span>
+<span class="fc" id="L60">		return lines;</span>
 	}
 
 	private static void append(List&lt;String&gt; lines, String indent, String key, Object value) {
-<span class="fc bfc" id="L62" title="All 2 branches covered.">		Object plain = value instanceof Model ? toMap((Model) value) : value;</span>
-<span class="fc bfc" id="L63" title="All 2 branches covered.">		if (plain instanceof Map) {</span>
-<span class="fc bfc" id="L64" title="All 2 branches covered.">			lines.add(indent + key + &quot;:&quot; + (((Map&lt;?, ?&gt;) plain).isEmpty() ? &quot; {}&quot; : &quot;&quot;));</span>
-<span class="fc" id="L65">			((Map&lt;?, ?&gt;) plain).forEach((k, v) -&gt; append(lines, indent + INDENT, String.valueOf(k), v));</span>
-<span class="fc bfc" id="L66" title="All 2 branches covered.">		} else if (plain instanceof Collection) {</span>
-<span class="pc bpc" id="L67" title="1 of 2 branches missed.">			lines.add(indent + key + &quot;:&quot; + (((Collection&lt;?&gt;) plain).isEmpty() ? &quot; []&quot; : &quot;&quot;));</span>
-<span class="fc bfc" id="L68" title="All 2 branches covered.">			for (Object element : (Collection&lt;?&gt;) plain) {</span>
-<span class="fc" id="L69">				appendElement(lines, indent + INDENT, element);</span>
-<span class="fc" id="L70">			}</span>
+<span class="fc" id="L64">		Object plain = toPlain(value);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">		if (plain instanceof Map) {</span>
+<span class="fc bfc" id="L66" title="All 2 branches covered.">			lines.add(indent + key + &quot;:&quot; + (((Map&lt;?, ?&gt;) plain).isEmpty() ? &quot; {}&quot; : &quot;&quot;));</span>
+<span class="fc" id="L67">			((Map&lt;?, ?&gt;) plain).forEach((k, v) -&gt; append(lines, indent + INDENT, String.valueOf(k), v));</span>
+<span class="fc bfc" id="L68" title="All 2 branches covered.">		} else if (plain instanceof Collection) {</span>
+<span class="fc bfc" id="L69" title="All 2 branches covered.">			lines.add(indent + key + &quot;:&quot; + (((Collection&lt;?&gt;) plain).isEmpty() ? &quot; []&quot; : &quot;&quot;));</span>
+<span class="fc bfc" id="L70" title="All 2 branches covered.">			for (Object element : (Collection&lt;?&gt;) plain) {</span>
+<span class="fc" id="L71">				appendElement(lines, indent + INDENT, element);</span>
+<span class="fc" id="L72">			}</span>
 		} else {
-<span class="fc" id="L72">			lines.add(indent + key + &quot;: &quot; + plain);</span>
+<span class="fc" id="L74">			lines.add(indent + key + &quot;: &quot; + plain);</span>
 		}
-<span class="fc" id="L74">	}</span>
+<span class="fc" id="L76">	}</span>
 
 	private static void appendElement(List&lt;String&gt; lines, String indent, Object element) {
-<span class="fc bfc" id="L77" title="All 2 branches covered.">		Object plain = element instanceof Model ? toMap((Model) element) : element;</span>
-<span class="pc bpc" id="L78" title="1 of 4 branches missed.">		if (plain instanceof Map &amp;&amp; !((Map&lt;?, ?&gt;) plain).isEmpty()) {</span>
-<span class="fc" id="L79">			List&lt;String&gt; nested = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L80">			((Map&lt;?, ?&gt;) plain).forEach((k, v) -&gt; append(nested, &quot;&quot;, String.valueOf(k), v));</span>
-<span class="fc bfc" id="L81" title="All 2 branches covered.">			for (int i = 0; i &lt; nested.size(); i++) {</span>
-<span class="fc bfc" id="L82" title="All 2 branches covered.">				lines.add(indent + (i == 0 ? &quot;- &quot; : INDENT) + nested.get(i));</span>
+<span class="fc" id="L79">		Object plain = toPlain(element);</span>
+<span class="pc bpc" id="L80" title="1 of 4 branches missed.">		if (plain instanceof Map &amp;&amp; !((Map&lt;?, ?&gt;) plain).isEmpty()) {</span>
+<span class="fc" id="L81">			List&lt;String&gt; nested = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L82">			((Map&lt;?, ?&gt;) plain).forEach((k, v) -&gt; append(nested, &quot;&quot;, String.valueOf(k), v));</span>
+<span class="fc bfc" id="L83" title="All 2 branches covered.">			for (int i = 0; i &lt; nested.size(); i++) {</span>
+<span class="fc bfc" id="L84" title="All 2 branches covered.">				lines.add(indent + (i == 0 ? &quot;- &quot; : INDENT) + nested.get(i));</span>
 			}
-<span class="fc" id="L84">		} else {</span>
-<span class="pc bpc" id="L85" title="1 of 2 branches missed.">			lines.add(indent + &quot;- &quot; + (plain instanceof Map ? &quot;{}&quot; : plain));</span>
+<span class="fc" id="L86">		} else {</span>
+<span class="pc bpc" id="L87" title="1 of 2 branches missed.">			lines.add(indent + &quot;- &quot; + (plain instanceof Map ? &quot;{}&quot; : plain));</span>
 		}
-<span class="fc" id="L87">	}</span>
+<span class="fc" id="L89">	}</span>
+
+	private static Object toPlain(Object value) {
+<span class="fc" id="L92">		String booleanSchema = BooleanSchema.of(value);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">		if (booleanSchema != null) {</span>
+<span class="fc" id="L94">			return booleanSchema;</span>
+		}
+<span class="fc bfc" id="L96" title="All 2 branches covered.">		return value instanceof Model ? toMap((Model) value) : value;</span>
+	}
 
 	private static Map&lt;String, Object&gt; toMap(Model model) {
-<span class="fc" id="L90">		Map&lt;String, Object&gt; map = new LinkedHashMap&lt;&gt;();</span>
-<span class="fc bfc" id="L91" title="All 2 branches covered.">		for (Field field : fieldsOf(model.getClass())) {</span>
-<span class="fc" id="L92">			Object value = valueOf(field, model);</span>
-<span class="pc bpc" id="L93" title="1 of 6 branches missed.">			if (&quot;ref&quot;.equals(field.getName()) &amp;&amp; value instanceof String &amp;&amp; !((String) value).isEmpty()) {</span>
+<span class="fc" id="L100">		Map&lt;String, Object&gt; map = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">		for (Field field : fieldsOf(model.getClass())) {</span>
+<span class="fc" id="L102">			Object value = valueOf(field, model);</span>
+<span class="pc bpc" id="L103" title="1 of 6 branches missed.">			if (&quot;ref&quot;.equals(field.getName()) &amp;&amp; value instanceof String &amp;&amp; !((String) value).isEmpty()) {</span>
 				// the referenced content is part of the components
-<span class="fc" id="L95">				return Collections.singletonMap(nameOf(field), value);</span>
+<span class="fc" id="L105">				return Collections.singletonMap(nameOf(field), value);</span>
 			}
-<span class="fc bfc" id="L97" title="All 2 branches covered.">			if (isPresent(value)) {</span>
-<span class="fc bfc" id="L98" title="All 2 branches covered.">				map.put(nameOf(field), value instanceof Map ? new TreeMap&lt;&gt;((Map&lt;?, ?&gt;) value) : value);</span>
+<span class="fc bfc" id="L107" title="All 4 branches covered.">			if (model instanceof Callback &amp;&amp; value instanceof Map) {</span>
+				// the entries are the attributes of the callback
+<span class="fc" id="L109">				((Map&lt;?, ?&gt;) value).forEach((expression, pathItem) -&gt; map.put(String.valueOf(expression), pathItem));</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">			} else if (isPresent(value)) {</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">				map.put(nameOf(field), value instanceof Map ? new TreeMap&lt;&gt;((Map&lt;?, ?&gt;) value) : value);</span>
 			}
-<span class="fc" id="L100">		}</span>
-<span class="fc" id="L101">		return map;</span>
+<span class="fc" id="L113">		}</span>
+<span class="fc" id="L114">		return map;</span>
 	}
 
 	private static boolean isPresent(Object value) {
-<span class="pc bpc" id="L105" title="1 of 8 branches missed.">		return !(value == null || value instanceof JsonNode || Boolean.FALSE.equals(value)</span>
-<span class="fc bfc" id="L106" title="All 4 branches covered.">			|| value instanceof Map &amp;&amp; ((Map&lt;?, ?&gt;) value).isEmpty()</span>
-<span class="fc bfc" id="L107" title="All 2 branches covered.">			|| value instanceof Collection &amp;&amp; ((Collection&lt;?&gt;) value).isEmpty());</span>
+<span class="pc bpc" id="L118" title="1 of 8 branches missed.">		return !(value == null || value instanceof JsonNode || Boolean.FALSE.equals(value)</span>
+<span class="fc bfc" id="L119" title="All 4 branches covered.">			|| value instanceof Map &amp;&amp; ((Map&lt;?, ?&gt;) value).isEmpty()</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">			|| value instanceof Collection &amp;&amp; ((Collection&lt;?&gt;) value).isEmpty());</span>
 	}
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

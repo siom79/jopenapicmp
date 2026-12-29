@@ -66,22 +66,107 @@
 <span class="fc" id="L66">	SCHEMA_TYPE_EXTENDED(true, false),</span>
 <span class="fc" id="L67">	SCHEMA_TYPE_RESTRICTED(false, true),</span>
 <span class="fc" id="L68">	RESPONSE_TYPE_EXTENDED(false, true),</span>
-<span class="fc" id="L69">	RESPONSE_TYPE_RESTRICTED(true, false);</span>
+<span class="fc" id="L69">	RESPONSE_TYPE_RESTRICTED(true, false),</span>
+<span class="fc" id="L70">	SCHEMA_ENUM_ADDED(false, true),</span>
+<span class="fc" id="L71">	SCHEMA_ENUM_REMOVED(true, false),</span>
+<span class="fc" id="L72">	RESPONSE_ENUM_ADDED(true, false),</span>
+<span class="fc" id="L73">	RESPONSE_ENUM_REMOVED(false, true),</span>
+<span class="fc" id="L74">	SCHEMA_PATTERN_CHANGED(false, false),</span>
+<span class="fc" id="L75">	SCHEMA_PATTERN_ADDED(false, true),</span>
+<span class="fc" id="L76">	SCHEMA_PATTERN_REMOVED(true, false),</span>
+<span class="fc" id="L77">	RESPONSE_PATTERN_ADDED(true, false),</span>
+<span class="fc" id="L78">	RESPONSE_PATTERN_REMOVED(false, true),</span>
+<span class="fc" id="L79">	SCHEMA_FORMAT_CHANGED(false, false),</span>
+<span class="fc" id="L80">	SCHEMA_FORMAT_EXTENDED(true, false),</span>
+<span class="fc" id="L81">	SCHEMA_FORMAT_RESTRICTED(false, true),</span>
+<span class="fc" id="L82">	RESPONSE_FORMAT_EXTENDED(false, true),</span>
+<span class="fc" id="L83">	RESPONSE_FORMAT_RESTRICTED(true, false),</span>
+<span class="fc" id="L84">	SCHEMA_MIN_ITEMS_INCREASED(false, true),</span>
+<span class="fc" id="L85">	SCHEMA_MIN_ITEMS_DECREASED(true, false),</span>
+<span class="fc" id="L86">	SCHEMA_MAX_ITEMS_INCREASED(true, false),</span>
+<span class="fc" id="L87">	SCHEMA_MAX_ITEMS_DECREASED(false, true),</span>
+<span class="fc" id="L88">	RESPONSE_MIN_ITEMS_INCREASED(true, false),</span>
+<span class="fc" id="L89">	RESPONSE_MIN_ITEMS_DECREASED(false, true),</span>
+<span class="fc" id="L90">	RESPONSE_MAX_ITEMS_INCREASED(false, true),</span>
+<span class="fc" id="L91">	RESPONSE_MAX_ITEMS_DECREASED(true, false),</span>
+	/** oneOf or anyOf as a whole has been added or removed */
+<span class="fc" id="L93">	SCHEMA_ALTERNATIVES_CHANGED(false, false),</span>
+<span class="fc" id="L94">	SCHEMA_ALTERNATIVE_ADDED(true, false),</span>
+<span class="fc" id="L95">	SCHEMA_ALTERNATIVE_REMOVED(false, true),</span>
+<span class="fc" id="L96">	RESPONSE_ALTERNATIVE_ADDED(false, true),</span>
+<span class="fc" id="L97">	RESPONSE_ALTERNATIVE_REMOVED(true, false),</span>
+<span class="fc" id="L98">	RESPONSE_HEADER_ADDED(true, true),</span>
+<span class="fc" id="L99">	RESPONSE_HEADER_REMOVED(false, true),</span>
+<span class="fc" id="L100">	RESPONSE_HEADER_BECAME_REQUIRED(true, false),</span>
+<span class="fc" id="L101">	RESPONSE_HEADER_BECAME_OPTIONAL(false, true),</span>
+<span class="fc" id="L102">	SECURITY_CHANGED(false, false),</span>
+<span class="fc" id="L103">	SECURITY_RESTRICTED(false, true),</span>
+<span class="fc" id="L104">	SECURITY_RELAXED(true, false),</span>
+<span class="fc" id="L105">	PATH_PARAMETER_RENAMED(true, true),</span>
+<span class="fc" id="L106">	SCHEMA_ADDITIONAL_PROPERTIES_EXTENDED(true, false),</span>
+<span class="fc" id="L107">	SCHEMA_ADDITIONAL_PROPERTIES_RESTRICTED(false, true),</span>
+	/** unknown properties are now possible, clients ignore them like any other new property */
+<span class="fc" id="L109">	RESPONSE_ADDITIONAL_PROPERTIES_ALLOWED(true, true),</span>
+<span class="fc" id="L110">	RESPONSE_ADDITIONAL_PROPERTIES_EXTENDED(false, true),</span>
+<span class="fc" id="L111">	RESPONSE_ADDITIONAL_PROPERTIES_RESTRICTED(true, false),</span>
+<span class="fc" id="L112">	SCHEMA_UNIQUE_ITEMS_ADDED(false, true),</span>
+<span class="fc" id="L113">	SCHEMA_UNIQUE_ITEMS_REMOVED(true, false),</span>
+<span class="fc" id="L114">	RESPONSE_UNIQUE_ITEMS_ADDED(true, false),</span>
+<span class="fc" id="L115">	RESPONSE_UNIQUE_ITEMS_REMOVED(false, true),</span>
+<span class="fc" id="L116">	SCHEMA_MIN_PROPERTIES_INCREASED(false, true),</span>
+<span class="fc" id="L117">	SCHEMA_MIN_PROPERTIES_DECREASED(true, false),</span>
+<span class="fc" id="L118">	SCHEMA_MAX_PROPERTIES_INCREASED(true, false),</span>
+<span class="fc" id="L119">	SCHEMA_MAX_PROPERTIES_DECREASED(false, true),</span>
+<span class="fc" id="L120">	RESPONSE_MIN_PROPERTIES_INCREASED(true, false),</span>
+<span class="fc" id="L121">	RESPONSE_MIN_PROPERTIES_DECREASED(false, true),</span>
+<span class="fc" id="L122">	RESPONSE_MAX_PROPERTIES_INCREASED(false, true),</span>
+<span class="fc" id="L123">	RESPONSE_MAX_PROPERTIES_DECREASED(true, false),</span>
+<span class="fc" id="L124">	SCHEMA_MULTIPLE_OF_CHANGED(false, false),</span>
+<span class="fc" id="L125">	SCHEMA_MULTIPLE_OF_EXTENDED(true, false),</span>
+<span class="fc" id="L126">	SCHEMA_MULTIPLE_OF_RESTRICTED(false, true),</span>
+<span class="fc" id="L127">	RESPONSE_MULTIPLE_OF_EXTENDED(false, true),</span>
+<span class="fc" id="L128">	RESPONSE_MULTIPLE_OF_RESTRICTED(true, false),</span>
+<span class="fc" id="L129">	SCHEMA_CONST_CHANGED(false, false),</span>
+<span class="fc" id="L130">	SCHEMA_CONST_ADDED(false, true),</span>
+<span class="fc" id="L131">	SCHEMA_CONST_REMOVED(true, false),</span>
+<span class="fc" id="L132">	RESPONSE_CONST_ADDED(true, false),</span>
+<span class="fc" id="L133">	RESPONSE_CONST_REMOVED(false, true),</span>
+<span class="fc" id="L134">	SCHEMA_DISCRIMINATOR_CHANGED(false, false),</span>
+	/** clients must not send the property anymore */
+<span class="fc" id="L136">	SCHEMA_PROPERTY_READ_ONLY_ADDED(false, true),</span>
+<span class="fc" id="L137">	SCHEMA_PROPERTY_READ_ONLY_REMOVED(true, false),</span>
+	/** clients do not receive the property anymore */
+<span class="fc" id="L139">	RESPONSE_PROPERTY_WRITE_ONLY_ADDED(false, true),</span>
+<span class="fc" id="L140">	RESPONSE_PROPERTY_WRITE_ONLY_REMOVED(true, false),</span>
+<span class="fc" id="L141">	PARAMETER_LOCATION_CHANGED(false, false),</span>
+	/** style or explode */
+<span class="fc" id="L143">	PARAMETER_SERIALIZATION_CHANGED(false, false),</span>
+<span class="fc" id="L144">	PARAMETER_EMPTY_VALUE_ALLOWED(true, false),</span>
+<span class="fc" id="L145">	PARAMETER_EMPTY_VALUE_DISALLOWED(false, true),</span>
+<span class="fc" id="L146">	RESPONSE_HEADER_SERIALIZATION_CHANGED(false, false),</span>
+<span class="fc" id="L147">	SECURITY_SCHEME_CHANGED(false, false),</span>
+<span class="fc" id="L148">	SECURITY_FLOW_ADDED(true, false),</span>
+<span class="fc" id="L149">	SECURITY_FLOW_REMOVED(false, true),</span>
+<span class="fc" id="L150">	CALLBACK_ADDED(true, true),</span>
+<span class="fc" id="L151">	CALLBACK_REMOVED(false, true),</span>
+	/** a parameter or the body of the request the client receives */
+<span class="fc" id="L153">	CALLBACK_DATA_BECAME_REQUIRED(true, false),</span>
+<span class="fc" id="L154">	CALLBACK_DATA_BECAME_OPTIONAL(false, true);</span>
 
 	private final boolean backwardCompatible;
 	private final boolean forwardCompatible;
 
-<span class="fc" id="L74">	ApiCompatibilityChange(boolean backwardCompatible, boolean forwardCompatible) {</span>
-<span class="fc" id="L75">		this.backwardCompatible = backwardCompatible;</span>
-<span class="fc" id="L76">		this.forwardCompatible = forwardCompatible;</span>
-<span class="fc" id="L77">	}</span>
+<span class="fc" id="L159">	ApiCompatibilityChange(boolean backwardCompatible, boolean forwardCompatible) {</span>
+<span class="fc" id="L160">		this.backwardCompatible = backwardCompatible;</span>
+<span class="fc" id="L161">		this.forwardCompatible = forwardCompatible;</span>
+<span class="fc" id="L162">	}</span>
 
 	public boolean isBackwardCompatible() {
-<span class="fc" id="L80">		return backwardCompatible;</span>
+<span class="fc" id="L165">		return backwardCompatible;</span>
 	}
 
 	public boolean isForwardCompatible() {
-<span class="fc" id="L84">		return forwardCompatible;</span>
+<span class="fc" id="L169">		return forwardCompatible;</span>
 	}
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

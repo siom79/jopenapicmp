@@ -11,15 +11,15 @@ import java.util.List;
 import java.util.Map;
 
 @Getter
-<span class="nc" id="L14">@Setter</span>
-<span class="nc" id="L15">@ToString</span>
+@Setter
+@ToString
 <span class="nc" id="L16">public class OAuthFlow implements Model {</span>
-<span class="nc" id="L17">    private String authorizationUrl;</span>
-<span class="nc" id="L18">    private String tokenUrl;</span>
-<span class="nc" id="L19">    private String refreshUrl;</span>
+    private String authorizationUrl;
+    private String tokenUrl;
+    private String refreshUrl;
 <span class="nc" id="L20">    @Version(since = Version.Versions.V3_0_0)</span>
-<span class="nc" id="L21">    private Map&lt;String, String&gt; availableScopes = new HashMap&lt;&gt;();</span>
+    private Map&lt;String, String&gt; availableScopes = new HashMap&lt;&gt;();
 <span class="nc" id="L22">    @Version(until = Version.Versions.V2_6_0)</span>
-<span class="nc" id="L23">    private List&lt;String&gt; scopes = new ArrayList&lt;&gt;();</span>
+    private List&lt;String&gt; scopes = new ArrayList&lt;&gt;();
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

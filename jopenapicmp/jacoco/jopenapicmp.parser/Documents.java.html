@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Documents.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.parser</a> &gt; <span class="el_source">Documents.java</span></div><h1>Documents.java</h1><pre class="source lang-java linenums">package jopenapicmp.parser;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import jopenapicmp.JAsyncApiCmpUserException;
+
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.regex.Pattern;
+
+/**
+ * The specification and the files it refers to. References to other files are rewritten such that they are relative to the
+ * specification, no matter which file contains them: &lt;code&gt;common/types.yaml#/Id&lt;/code&gt;. References to the specification
+ * itself start with &lt;code&gt;#&lt;/code&gt;.
+ */
+class Documents {
+	private static final String REF = &quot;$ref&quot;;
+	/** a single letter is a drive */
+<span class="fc" id="L24">	private static final Pattern URL = Pattern.compile(&quot;[a-zA-Z][a-zA-Z0-9+.-]+:.*&quot;);</span>
+	private final JsonNode rootNode;
+	private final Path rootPath;
+	private final Function&lt;String, JsonNode&gt; reader;
+<span class="fc" id="L28">	private final Map&lt;String, JsonNode&gt; externalDocuments = new HashMap&lt;&gt;();</span>
+
+	/** A specification that must not refer to other files. */
+<span class="fc" id="L31">	Documents(JsonNode rootNode) {</span>
+<span class="fc" id="L32">		this.rootNode = rootNode;</span>
+<span class="fc" id="L33">		this.rootPath = null;</span>
+<span class="fc" id="L34">		this.reader = null;</span>
+<span class="fc" id="L35">	}</span>
+
+	/** @param reader reads the file with the given path */
+<span class="fc" id="L38">	Documents(JsonNode rootNode, String rootPath, Function&lt;String, JsonNode&gt; reader) {</span>
+<span class="fc" id="L39">		this.rootNode = rootNode;</span>
+<span class="fc" id="L40">		this.rootPath = Paths.get(rootPath).toAbsolutePath().normalize();</span>
+<span class="fc" id="L41">		this.reader = reader;</span>
+<span class="fc" id="L42">		rewriteReferences(rootNode, this.rootPath);</span>
+<span class="fc" id="L43">	}</span>
+
+	JsonNode getRootNode() {
+<span class="fc" id="L46">		return rootNode;</span>
+	}
+
+	static String referenceOf(JsonNode node) {
+<span class="fc bfc" id="L50" title="All 2 branches covered.">		JsonNode reference = node.isObject() ? node.get(REF) : null;</span>
+<span class="pc bpc" id="L51" title="1 of 4 branches missed.">		return reference != null &amp;&amp; reference.isTextual() ? reference.textValue() : null;</span>
+	}
+
+	JsonNode find(String reference) {
+<span class="fc" id="L55">		int hash = reference.indexOf('#');</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">		String file = hash &lt; 0 ? reference : reference.substring(0, hash);</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">		String pointer = hash &lt; 0 ? &quot;&quot; : reference.substring(hash + 1);</span>
+<span class="pc bpc" id="L58" title="1 of 4 branches missed.">		if (file.isEmpty() &amp;&amp; pointer.isEmpty()) {</span>
+<span class="nc" id="L59">			throw new JAsyncApiCmpUserException(&quot;Reference too short: &quot; + reference);</span>
+		}
+<span class="fc bfc" id="L61" title="All 2 branches covered.">		JsonNode document = file.isEmpty() ? rootNode : externalDocument(file, reference);</span>
+<span class="fc" id="L62">		JsonNode target = document.at(pointer);</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">		if (target.isMissingNode()) {</span>
+<span class="fc" id="L64">			target = document.at(decode(pointer));</span>
+		}
+<span class="fc bfc" id="L66" title="All 2 branches covered.">		if (target.isMissingNode()) {</span>
+<span class="fc" id="L67">			throw new JAsyncApiCmpUserException(&quot;Unresolvable reference: &quot; + reference);</span>
+		}
+<span class="fc" id="L69">		return target;</span>
+	}
+
+	private JsonNode externalDocument(String file, String reference) {
+<span class="fc bfc" id="L73" title="All 2 branches covered.">		if (URL.matcher(file).matches()) {</span>
+<span class="fc" id="L74">			throw new JAsyncApiCmpUserException(&quot;References to URLs are not supported: &quot; + reference);</span>
+		}
+<span class="fc bfc" id="L76" title="All 2 branches covered.">		if (reader == null) {</span>
+<span class="fc" id="L77">			throw new JAsyncApiCmpUserException(&quot;References to other files are not supported here: &quot; + reference);</span>
+		}
+<span class="fc" id="L79">		JsonNode document = externalDocuments.get(file);</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">		if (document == null) {</span>
+<span class="fc" id="L81">			Path path = rootPath.resolveSibling(file).normalize();</span>
+<span class="fc" id="L82">			document = reader.apply(path.toString());</span>
+<span class="fc" id="L83">			rewriteReferences(document, path);</span>
+<span class="fc" id="L84">			externalDocuments.put(file, document);</span>
+		}
+<span class="fc" id="L86">		return document;</span>
+	}
+
+	private void rewriteReferences(JsonNode node, Path documentPath) {
+<span class="fc" id="L90">		String reference = referenceOf(node);</span>
+<span class="fc bfc" id="L91" title="All 4 branches covered.">		if (reference != null &amp;&amp; !URL.matcher(reference).matches()) {</span>
+<span class="fc" id="L92">			((ObjectNode) node).put(REF, rewrite(reference, documentPath));</span>
+		}
+<span class="fc bfc" id="L94" title="All 2 branches covered.">		for (JsonNode child : node) {</span>
+<span class="fc" id="L95">			rewriteReferences(child, documentPath);</span>
+<span class="fc" id="L96">		}</span>
+<span class="fc" id="L97">	}</span>
+
+	private String rewrite(String reference, Path documentPath) {
+<span class="fc" id="L100">		int hash = reference.indexOf('#');</span>
+<span class="fc bfc" id="L101" title="All 2 branches covered.">		String file = hash &lt; 0 ? reference : reference.substring(0, hash);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">		String pointer = hash &lt; 0 ? &quot;&quot; : reference.substring(hash + 1);</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">		Path target = file.isEmpty() ? documentPath : documentPath.resolveSibling(decode(file)).normalize();</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">		if (target.equals(rootPath)) {</span>
+<span class="fc" id="L105">			return &quot;#&quot; + pointer;</span>
+		}
+<span class="fc" id="L107">		boolean sameFileSystemRoot = target.getRoot().equals(rootPath.getRoot());</span>
+<span class="pc bpc" id="L108" title="1 of 2 branches missed.">		String name = (sameFileSystemRoot ? rootPath.getParent().relativize(target) : target).toString().replace('\\', '/');</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">		return pointer.isEmpty() ? name : name + &quot;#&quot; + pointer;</span>
+	}
+
+	/** References are URIs, e.g. &lt;code&gt;%7B&lt;/code&gt; is a curly bracket. */
+	private static String decode(String text) {
+		try {
+<span class="fc" id="L115">			return URLDecoder.decode(text.replace(&quot;+&quot;, &quot;%2B&quot;), StandardCharsets.UTF_8);</span>
+<span class="nc" id="L116">		} catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L117">			return text;</span>
+		}
+	}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

@@ -11,21 +11,21 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Getter
-<span class="nc" id="L14">@Setter</span>
-<span class="nc" id="L15">@ToString</span>
+@Setter
+@ToString
 <span class="nc" id="L16">public class SecurityScheme implements Reference, Model {</span>
-<span class="nc" id="L17">    private String type;</span>
-<span class="nc" id="L18">    private String description;</span>
+    private String type;
+    private String description;
     @ListId
-<span class="nc" id="L20">    private String name;</span>
-<span class="nc" id="L21">    private String in;</span>
-<span class="nc" id="L22">    private String scheme;</span>
-<span class="nc" id="L23">    private String bearerFormat;</span>
-<span class="nc" id="L24">    private OAuthFlows flows;</span>
-<span class="nc" id="L25">    private String openIdConnectUrl;</span>
+    private String name;
+    private String in;
+    private String scheme;
+    private String bearerFormat;
+    private OAuthFlows flows;
+    private String openIdConnectUrl;
 <span class="nc" id="L26">    @Version(since = Version.Versions.V3_0_0)</span>
-<span class="nc" id="L27">    private List&lt;String&gt; scopes = new ArrayList&lt;&gt;();</span>
+    private List&lt;String&gt; scopes = new ArrayList&lt;&gt;();
     @JsonProperty(&quot;$ref&quot;)
-<span class="nc" id="L29">    private String ref;</span>
+    private String ref;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

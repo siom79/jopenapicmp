@@ -11,16 +11,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Getter
-<span class="pc" id="L14">@Setter</span>
-<span class="nc" id="L15">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L16">public class ServerVariable implements Reference, Model {</span>
 <span class="fc" id="L17">    @JsonProperty(&quot;enum&quot;)</span>
-<span class="fc" id="L18">    private List&lt;String&gt; enums = new ArrayList&lt;&gt;();</span>
+    private List&lt;String&gt; enums = new ArrayList&lt;&gt;();
     @JsonProperty(&quot;default&quot;)
-<span class="fc" id="L20">    private String defaultValue;</span>
-<span class="fc" id="L21">    private String description;</span>
-<span class="pc" id="L22">    private List&lt;String&gt; examples = new ArrayList&lt;&gt;();</span>
+    private String defaultValue;
+    private String description;
+<span class="fc" id="L22">    private List&lt;String&gt; examples = new ArrayList&lt;&gt;();</span>
     @JsonProperty(&quot;$ref&quot;)
-<span class="fc" id="L24">    private String ref;</span>
+    private String ref;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

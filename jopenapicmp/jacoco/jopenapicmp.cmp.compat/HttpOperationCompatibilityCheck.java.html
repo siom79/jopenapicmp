@@ -3,105 +3,176 @@
 import jopenapicmp.cmp.ApiCompatibilityChange;
 import jopenapicmp.cmp.ChangeStatus;
 import jopenapicmp.cmp.compat.SchemaCompatibilityCheck.Usage;
-import jopenapicmp.cmp.diff.BooleanDiff;
 import jopenapicmp.cmp.diff.ListDiff;
 import jopenapicmp.cmp.diff.MapDiff;
 import jopenapicmp.cmp.diff.ObjectDiff;
+import jopenapicmp.cmp.diff.StringDiff;
 import jopenapicmp.model.openapi.Parameter;
 import jopenapicmp.model.openapi.RequestBody;
+
+import java.util.Set;
 
 /**
  * Checks an operation of an OpenAPI specification that exists in both versions.
  */
-<span class="nc" id="L16">public class HttpOperationCompatibilityCheck {</span>
+<span class="nc" id="L18">public class HttpOperationCompatibilityCheck {</span>
+<span class="fc" id="L19">	private static final Set&lt;String&gt; SINGLE_VALUES = Set.of(&quot;string&quot;, &quot;integer&quot;, &quot;number&quot;, &quot;boolean&quot;);</span>
 
 	public static void check(ObjectDiff operationDiff) {
-<span class="fc" id="L19">		checkParameters(operationDiff);</span>
-<span class="fc" id="L20">		checkRequestBody(operationDiff);</span>
-<span class="fc" id="L21">		checkResponses(operationDiff);</span>
-<span class="fc" id="L22">	}</span>
+<span class="fc" id="L22">		checkParameters(operationDiff);</span>
+<span class="fc" id="L23">		checkRequestBody(operationDiff);</span>
+<span class="fc" id="L24">		checkResponses(operationDiff);</span>
+<span class="fc" id="L25">		CallbackCompatibilityCheck.check(operationDiff);</span>
+<span class="fc" id="L26">	}</span>
 
 	/**
 	 * @param diff an operation or a path item, as both can define parameters
 	 */
 	static void checkParameters(ObjectDiff diff) {
-<span class="fc" id="L28">		ListDiff parametersDiff = diff.getListDiffs().get(&quot;parameters&quot;);</span>
-<span class="fc bfc" id="L29" title="All 2 branches covered.">		if (parametersDiff == null) {</span>
-<span class="fc" id="L30">			return;</span>
+<span class="fc" id="L32">		ListDiff parametersDiff = diff.getListDiffs().get(&quot;parameters&quot;);</span>
+<span class="pc bpc" id="L33" title="1 of 2 branches missed.">		if (parametersDiff == null) {</span>
+<span class="nc" id="L34">			return;</span>
 		}
-<span class="fc bfc" id="L32" title="All 2 branches covered.">		for (ListDiff.ListDiffEntry&lt;?&gt; parameterDiff : parametersDiff.getListDiffsEntries()) {</span>
-<span class="fc bfc" id="L33" title="All 2 branches covered.">			if (parameterDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
-<span class="fc" id="L34">				boolean required = ((Parameter) parameterDiff.getNewValue()).isRequired();</span>
-<span class="fc bfc" id="L35" title="All 2 branches covered.">				parameterDiff.addCompatibilityChange(required ? ApiCompatibilityChange.PARAMETER_REQUIRED_ADDED : ApiCompatibilityChange.PARAMETER_ADDED);</span>
-<span class="fc bfc" id="L36" title="All 2 branches covered.">			} else if (parameterDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L37">				parameterDiff.addCompatibilityChange(ApiCompatibilityChange.PARAMETER_REMOVED);</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">		for (ListDiff.ListDiffEntry&lt;?&gt; parameterDiff : parametersDiff.getListDiffsEntries()) {</span>
+<span class="fc bfc" id="L37" title="All 2 branches covered.">			if (parameterDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L38">				boolean required = ((Parameter) parameterDiff.getNewValue()).isRequired();</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">				parameterDiff.addCompatibilityChange(required ? ApiCompatibilityChange.PARAMETER_REQUIRED_ADDED : ApiCompatibilityChange.PARAMETER_ADDED);</span>
+<span class="fc bfc" id="L40" title="All 2 branches covered.">			} else if (parameterDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L41">				parameterDiff.addCompatibilityChange(ApiCompatibilityChange.PARAMETER_REMOVED);</span>
 			} else {
-<span class="fc" id="L39">				checkRequired(parameterDiff.getObjectDiff(), ApiCompatibilityChange.PARAMETER_BECAME_REQUIRED, ApiCompatibilityChange.PARAMETER_BECAME_OPTIONAL);</span>
-<span class="fc" id="L40">				checkSchema(parameterDiff.getObjectDiff(), Usage.REQUEST);</span>
+<span class="fc" id="L43">				checkRequired(parameterDiff.getObjectDiff(), ApiCompatibilityChange.PARAMETER_BECAME_REQUIRED, ApiCompatibilityChange.PARAMETER_BECAME_OPTIONAL);</span>
+<span class="fc" id="L44">				checkSchema(parameterDiff.getObjectDiff(), Usage.REQUEST);</span>
+<span class="fc" id="L45">				checkLocation(parameterDiff.getObjectDiff());</span>
+<span class="fc" id="L46">				checkSerialization(parameterDiff.getObjectDiff());</span>
+<span class="fc" id="L47">				SchemaCompatibilityCheck.checkFlag(parameterDiff.getObjectDiff(), &quot;allowEmptyValue&quot;,</span>
+					ApiCompatibilityChange.PARAMETER_EMPTY_VALUE_ALLOWED, ApiCompatibilityChange.PARAMETER_EMPTY_VALUE_DISALLOWED);
+<span class="fc" id="L49">				StringDiff nameDiff = parameterDiff.getObjectDiff().getStringDiffs().get(&quot;name&quot;);</span>
+<span class="pc bpc" id="L50" title="1 of 4 branches missed.">				if (nameDiff != null &amp;&amp; nameDiff.getChangeStatus() == ChangeStatus.CHANGED) {</span>
+					// only path parameters are matched by their position
+<span class="fc" id="L52">					nameDiff.addCompatibilityChange(ApiCompatibilityChange.PATH_PARAMETER_RENAMED);</span>
+				}
 			}
-<span class="fc" id="L42">		}</span>
-<span class="fc" id="L43">	}</span>
+<span class="fc" id="L55">		}</span>
+<span class="fc" id="L56">	}</span>
+
+	private static void checkLocation(ObjectDiff parameterDiff) {
+<span class="fc" id="L59">		StringDiff inDiff = parameterDiff.getStringDiffs().get(&quot;in&quot;);</span>
+<span class="pc bpc" id="L60" title="1 of 4 branches missed.">		if (inDiff != null &amp;&amp; inDiff.getChangeStatus() == ChangeStatus.CHANGED) {</span>
+<span class="fc" id="L61">			inDiff.addCompatibilityChange(ApiCompatibilityChange.PARAMETER_LOCATION_CHANGED);</span>
+		}
+<span class="fc" id="L63">	}</span>
+
+	private static void checkSerialization(ObjectDiff parameterDiff) {
+<span class="fc" id="L66">		Parameter oldParameter = (Parameter) parameterDiff.getOldValue();</span>
+<span class="fc" id="L67">		Parameter newParameter = (Parameter) parameterDiff.getNewValue();</span>
+<span class="fc" id="L68">		StringDiff styleDiff = parameterDiff.getStringDiffs().get(&quot;style&quot;);</span>
+<span class="fc" id="L69">		StringDiff explodeDiff = parameterDiff.getStringDiffs().get(&quot;explode&quot;);</span>
+<span class="pc bpc" id="L70" title="2 of 4 branches missed.">		if (styleDiff == null || explodeDiff == null) {</span>
+<span class="nc" id="L71">			return;</span>
+		}
+<span class="fc bfc" id="L73" title="All 4 branches covered.">		if (styleDiff.getChangeStatus() != ChangeStatus.UNCHANGED &amp;&amp; !styleOf(oldParameter).equals(styleOf(newParameter))) {</span>
+<span class="fc" id="L74">			styleDiff.addCompatibilityChange(ApiCompatibilityChange.PARAMETER_SERIALIZATION_CHANGED);</span>
+<span class="fc bfc" id="L75" title="All 4 branches covered.">		} else if (explodeDiff.getChangeStatus() != ChangeStatus.UNCHANGED &amp;&amp; isExploded(oldParameter) != isExploded(newParameter)</span>
+<span class="pc bpc" id="L76" title="1 of 4 branches missed.">			&amp;&amp; !(isSingleValue(oldParameter) &amp;&amp; isSingleValue(newParameter))) {</span>
+<span class="fc" id="L77">			explodeDiff.addCompatibilityChange(ApiCompatibilityChange.PARAMETER_SERIALIZATION_CHANGED);</span>
+		}
+<span class="fc" id="L79">	}</span>
+
+	private static String styleOf(Parameter parameter) {
+<span class="fc bfc" id="L82" title="All 2 branches covered.">		if (parameter.getStyle() != null) {</span>
+<span class="fc" id="L83">			return parameter.getStyle();</span>
+		}
+<span class="pc bpc" id="L85" title="2 of 4 branches missed.">		return &quot;path&quot;.equals(parameter.getIn()) || &quot;header&quot;.equals(parameter.getIn()) ? &quot;simple&quot; : &quot;form&quot;;</span>
+	}
+
+	private static boolean isExploded(Parameter parameter) {
+<span class="fc bfc" id="L89" title="All 2 branches covered.">		return parameter.getExplode() == null ? &quot;form&quot;.equals(styleOf(parameter)) : Boolean.parseBoolean(parameter.getExplode());</span>
+	}
+
+	/** The attribute explode has no effect on a single value. */
+	private static boolean isSingleValue(Parameter parameter) {
+<span class="pc bpc" id="L94" title="1 of 4 branches missed.">		return parameter.getSchema() != null &amp;&amp; SINGLE_VALUES.contains(String.valueOf(parameter.getSchema().getType()));</span>
+	}
 
 	private static void checkRequestBody(ObjectDiff operationDiff) {
-<span class="fc" id="L46">		ObjectDiff requestBodyDiff = operationDiff.getObjectDiffs().get(&quot;requestBody&quot;);</span>
-<span class="fc bfc" id="L47" title="All 2 branches covered.">		if (requestBodyDiff == null) {</span>
-<span class="fc" id="L48">			return;</span>
+<span class="fc" id="L98">		ObjectDiff requestBodyDiff = operationDiff.getObjectDiffs().get(&quot;requestBody&quot;);</span>
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">		if (requestBodyDiff == null) {</span>
+<span class="nc" id="L100">			return;</span>
 		}
-<span class="fc bfc" id="L50" title="All 2 branches covered.">		if (requestBodyDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
-<span class="fc" id="L51">			boolean required = ((RequestBody) requestBodyDiff.getNewValue()).isRequired();</span>
-<span class="fc bfc" id="L52" title="All 2 branches covered.">			requestBodyDiff.addCompatibilityChange(required ? ApiCompatibilityChange.REQUEST_BODY_REQUIRED_ADDED : ApiCompatibilityChange.REQUEST_BODY_ADDED);</span>
-<span class="fc bfc" id="L53" title="All 2 branches covered.">		} else if (requestBodyDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L54">			requestBodyDiff.addCompatibilityChange(ApiCompatibilityChange.REQUEST_BODY_REMOVED);</span>
+<span class="fc bfc" id="L102" title="All 2 branches covered.">		if (requestBodyDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L103">			boolean required = ((RequestBody) requestBodyDiff.getNewValue()).isRequired();</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">			requestBodyDiff.addCompatibilityChange(required ? ApiCompatibilityChange.REQUEST_BODY_REQUIRED_ADDED : ApiCompatibilityChange.REQUEST_BODY_ADDED);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">		} else if (requestBodyDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L106">			requestBodyDiff.addCompatibilityChange(ApiCompatibilityChange.REQUEST_BODY_REMOVED);</span>
 		} else {
-<span class="fc" id="L56">			checkRequired(requestBodyDiff, ApiCompatibilityChange.REQUEST_BODY_BECAME_REQUIRED, ApiCompatibilityChange.REQUEST_BODY_BECAME_OPTIONAL);</span>
-<span class="fc" id="L57">			checkContent(requestBodyDiff, Usage.REQUEST);</span>
+<span class="fc" id="L108">			checkRequired(requestBodyDiff, ApiCompatibilityChange.REQUEST_BODY_BECAME_REQUIRED, ApiCompatibilityChange.REQUEST_BODY_BECAME_OPTIONAL);</span>
+<span class="fc" id="L109">			checkContent(requestBodyDiff, Usage.REQUEST);</span>
 		}
-<span class="fc" id="L59">	}</span>
+<span class="fc" id="L111">	}</span>
 
 	private static void checkResponses(ObjectDiff operationDiff) {
-<span class="fc" id="L62">		MapDiff responsesDiff = operationDiff.getMapDiffs().get(&quot;responses&quot;);</span>
-<span class="fc bfc" id="L63" title="All 2 branches covered.">		if (responsesDiff == null) {</span>
-<span class="fc" id="L64">			return;</span>
+<span class="fc" id="L114">		MapDiff responsesDiff = operationDiff.getMapDiffs().get(&quot;responses&quot;);</span>
+<span class="pc bpc" id="L115" title="1 of 2 branches missed.">		if (responsesDiff == null) {</span>
+<span class="nc" id="L116">			return;</span>
 		}
-<span class="fc bfc" id="L66" title="All 2 branches covered.">		for (MapDiff.MapDiffEntry responseDiff : responsesDiff.getMapDiffEntries().values()) {</span>
-<span class="fc bfc" id="L67" title="All 2 branches covered.">			if (responseDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
-<span class="fc" id="L68">				responseDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_ADDED);</span>
-<span class="fc bfc" id="L69" title="All 2 branches covered.">			} else if (responseDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L70">				responseDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_REMOVED);</span>
+<span class="fc bfc" id="L118" title="All 2 branches covered.">		for (MapDiff.MapDiffEntry responseDiff : responsesDiff.getMapDiffEntries().values()) {</span>
+<span class="fc bfc" id="L119" title="All 2 branches covered.">			if (responseDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L120">				responseDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_ADDED);</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">			} else if (responseDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L122">				responseDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_REMOVED);</span>
 			} else {
-<span class="fc" id="L72">				checkContent(responseDiff.getObjectDiff(), Usage.RESPONSE);</span>
+<span class="fc" id="L124">				checkContent(responseDiff.getObjectDiff(), Usage.RESPONSE);</span>
+<span class="fc" id="L125">				checkHeaders(responseDiff.getObjectDiff());</span>
 			}
-<span class="fc" id="L74">		}</span>
-<span class="fc" id="L75">	}</span>
+<span class="fc" id="L127">		}</span>
+<span class="fc" id="L128">	}</span>
 
-	private static void checkContent(ObjectDiff diff, Usage usage) {
-<span class="fc" id="L78">		MapDiff contentDiff = diff.getMapDiffs().get(&quot;content&quot;);</span>
-<span class="fc bfc" id="L79" title="All 2 branches covered.">		if (contentDiff == null) {</span>
-<span class="fc" id="L80">			return;</span>
+	private static void checkHeaders(ObjectDiff responseDiff) {
+<span class="fc" id="L131">		MapDiff headersDiff = responseDiff.getMapDiffs().get(&quot;headers&quot;);</span>
+<span class="pc bpc" id="L132" title="1 of 2 branches missed.">		if (headersDiff == null) {</span>
+<span class="nc" id="L133">			return;</span>
 		}
-<span class="fc bfc" id="L82" title="All 2 branches covered.">		for (MapDiff.MapDiffEntry mediaTypeDiff : contentDiff.getMapDiffEntries().values()) {</span>
-<span class="fc bfc" id="L83" title="All 2 branches covered.">			if (mediaTypeDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
-<span class="fc" id="L84">				mediaTypeDiff.addCompatibilityChange(ApiCompatibilityChange.MEDIA_TYPE_ADDED);</span>
-<span class="fc bfc" id="L85" title="All 2 branches covered.">			} else if (mediaTypeDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L86">				mediaTypeDiff.addCompatibilityChange(ApiCompatibilityChange.MEDIA_TYPE_REMOVED);</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">		for (MapDiff.MapDiffEntry headerDiff : headersDiff.getMapDiffEntries().values()) {</span>
+<span class="fc bfc" id="L136" title="All 2 branches covered.">			if (headerDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L137">				headerDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_HEADER_ADDED);</span>
+<span class="fc bfc" id="L138" title="All 2 branches covered.">			} else if (headerDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L139">				headerDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_HEADER_REMOVED);</span>
 			} else {
-<span class="fc" id="L88">				checkSchema(mediaTypeDiff.getObjectDiff(), usage);</span>
+<span class="fc" id="L141">				checkRequired(headerDiff.getObjectDiff(), ApiCompatibilityChange.RESPONSE_HEADER_BECAME_REQUIRED, ApiCompatibilityChange.RESPONSE_HEADER_BECAME_OPTIONAL);</span>
+<span class="fc" id="L142">				checkSchema(headerDiff.getObjectDiff(), Usage.RESPONSE);</span>
+<span class="fc" id="L143">				StringDiff explodeDiff = headerDiff.getObjectDiff().getStringDiffs().get(&quot;explode&quot;);</span>
+<span class="pc bpc" id="L144" title="1 of 4 branches missed.">				if (explodeDiff != null &amp;&amp; Boolean.parseBoolean(explodeDiff.getOldValue()) != Boolean.parseBoolean(explodeDiff.getNewValue())) {</span>
+<span class="fc" id="L145">					explodeDiff.addCompatibilityChange(ApiCompatibilityChange.RESPONSE_HEADER_SERIALIZATION_CHANGED);</span>
+				}
 			}
-<span class="fc" id="L90">		}</span>
-<span class="fc" id="L91">	}</span>
+<span class="fc" id="L148">		}</span>
+<span class="fc" id="L149">	}</span>
 
-	private static void checkSchema(ObjectDiff diff, Usage usage) {
-<span class="fc" id="L94">		ObjectDiff schemaDiff = diff.getObjectDiffs().get(&quot;schema&quot;);</span>
-<span class="pc bpc" id="L95" title="1 of 2 branches missed.">		if (schemaDiff != null) {</span>
-<span class="fc" id="L96">			SchemaCompatibilityCheck.check(schemaDiff, usage);</span>
+	static void checkContent(ObjectDiff diff, Usage usage) {
+<span class="fc" id="L152">		MapDiff contentDiff = diff.getMapDiffs().get(&quot;content&quot;);</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">		if (contentDiff == null) {</span>
+<span class="fc" id="L154">			return;</span>
 		}
-<span class="fc" id="L98">	}</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">		for (MapDiff.MapDiffEntry mediaTypeDiff : contentDiff.getMapDiffEntries().values()) {</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">			if (mediaTypeDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L158">				mediaTypeDiff.addCompatibilityChange(ApiCompatibilityChange.MEDIA_TYPE_ADDED);</span>
+<span class="fc bfc" id="L159" title="All 2 branches covered.">			} else if (mediaTypeDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L160">				mediaTypeDiff.addCompatibilityChange(ApiCompatibilityChange.MEDIA_TYPE_REMOVED);</span>
+			} else {
+<span class="fc" id="L162">				checkSchema(mediaTypeDiff.getObjectDiff(), usage);</span>
+			}
+<span class="fc" id="L164">		}</span>
+<span class="fc" id="L165">	}</span>
 
-	private static void checkRequired(ObjectDiff diff, ApiCompatibilityChange becameRequired, ApiCompatibilityChange becameOptional) {
-<span class="fc" id="L101">		BooleanDiff requiredDiff = diff.getBooleanDiffs().get(&quot;required&quot;);</span>
-<span class="fc bfc" id="L102" title="All 4 branches covered.">		if (requiredDiff != null &amp;&amp; requiredDiff.getChangeStatus() == ChangeStatus.CHANGED) {</span>
-<span class="fc bfc" id="L103" title="All 2 branches covered.">			requiredDiff.addCompatibilityChange(requiredDiff.isNewValue() ? becameRequired : becameOptional);</span>
+	static void checkSchema(ObjectDiff diff, Usage usage) {
+<span class="fc" id="L168">		ObjectDiff schemaDiff = diff.getObjectDiffs().get(&quot;schema&quot;);</span>
+<span class="pc bpc" id="L169" title="1 of 2 branches missed.">		if (schemaDiff != null) {</span>
+<span class="fc" id="L170">			SchemaCompatibilityCheck.check(schemaDiff, usage);</span>
 		}
-<span class="fc" id="L105">	}</span>
+<span class="fc" id="L172">	}</span>
+
+	static void checkRequired(ObjectDiff diff, ApiCompatibilityChange becameRequired, ApiCompatibilityChange becameOptional) {
+<span class="fc" id="L175">		SchemaCompatibilityCheck.checkFlag(diff, &quot;required&quot;, becameRequired, becameOptional);</span>
+<span class="fc" id="L176">	}</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

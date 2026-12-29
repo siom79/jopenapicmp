@@ -22,10 +22,24 @@ public interface OutputSink {
 
     void listDiffModelStart(Indent indent);
 
+	default void listDiffStart(Indent indent, String key, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+<span class="fc" id="L26">		listDiffStart(indent, key, changeStatus);</span>
+<span class="fc" id="L27">	}</span>
+
+	/**
+	 * Starts an element of a list that has compatibility changes itself.
+	 *
+	 * @return true if the first attribute of the element follows in the same line
+	 */
+	default boolean listDiffModelStart(Indent indent, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+<span class="fc" id="L35">		listDiffModelStart(indent);</span>
+<span class="fc" id="L36">		return true;</span>
+	}
+
     void objectDiffStart(Indent indent, String key, ChangeStatus changeStatus);
 
 	default void objectDiffStart(Indent indent, String key, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
-<span class="fc" id="L28">		objectDiffStart(indent, key, changeStatus);</span>
-<span class="fc" id="L29">	}</span>
+<span class="fc" id="L42">		objectDiffStart(indent, key, changeStatus);</span>
+<span class="fc" id="L43">	}</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

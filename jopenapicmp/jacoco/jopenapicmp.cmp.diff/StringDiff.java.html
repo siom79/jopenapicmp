@@ -12,13 +12,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Getter
-<span class="pc" id="L15">@Setter</span>
-<span class="fc" id="L16">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L17">public class StringDiff implements DiffModel, HasCompatibilityChanges {</span>
-<span class="fc" id="L18">	private Model oldModel;</span>
-<span class="fc" id="L19">	private Model newModel;</span>
-<span class="fc" id="L20">	private String oldValue;</span>
-<span class="fc" id="L21">	private String newValue;</span>
+	private Model oldModel;
+	private Model newModel;
+	private String oldValue;
+	private String newValue;
 <span class="fc" id="L22">	private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
 <span class="fc" id="L23">	private List&lt;ApiCompatibilityChange&gt; apiCompatibilityChanges = new ArrayList&lt;&gt;();</span>
 

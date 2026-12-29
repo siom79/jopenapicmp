@@ -1,163 +1,640 @@
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>SchemaCompatibilityCheck.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.cmp.compat</a> &gt; <span class="el_source">SchemaCompatibilityCheck.java</span></div><h1>SchemaCompatibilityCheck.java</h1><pre class="source lang-java linenums">package jopenapicmp.cmp.compat;
 
 import jopenapicmp.cmp.ApiCompatibilityChange;
+import jopenapicmp.cmp.ApiCompatibilityCheck;
 import jopenapicmp.cmp.ChangeStatus;
 import jopenapicmp.cmp.diff.*;
+import jopenapicmp.model.BooleanSchema;
+import jopenapicmp.model.Model;
+import jopenapicmp.model.Reference;
+import jopenapicmp.model.openapi.Schema;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-<span class="nc" id="L12">public class SchemaCompatibilityCheck {</span>
+<span class="nc" id="L25">public class SchemaCompatibilityCheck {</span>
+<span class="fc" id="L26">	private static final Map&lt;String, String&gt; WIDER_FORMATS = Map.of(&quot;int32&quot;, &quot;int64&quot;, &quot;float&quot;, &quot;double&quot;);</span>
 
 	/**
 	 * Who reads the data described by the schema decides whether a change is backward or forward compatible.
 	 */
-<span class="fc" id="L17">	public enum Usage {</span>
+<span class="fc" id="L31">	public enum Usage {</span>
 		/** payload of an AsyncAPI message */
-<span class="fc" id="L19">		MESSAGE,</span>
+<span class="fc" id="L33">		MESSAGE,</span>
 		/** written by the client of an OpenAPI operation */
-<span class="fc" id="L21">		REQUEST,</span>
+<span class="fc" id="L35">		REQUEST,</span>
 		/** read by the client of an OpenAPI operation */
-<span class="fc" id="L23">		RESPONSE</span>
+<span class="fc" id="L37">		RESPONSE</span>
 	}
 
 	public static void check(ObjectDiff schemaDiff) {
-<span class="fc" id="L27">		check(schemaDiff, Usage.MESSAGE);</span>
-<span class="fc" id="L28">	}</span>
+<span class="fc" id="L41">		check(schemaDiff, Usage.MESSAGE);</span>
+<span class="fc" id="L42">	}</span>
 
 	public static void check(ObjectDiff schemaDiff, Usage usage) {
-<span class="fc" id="L31">		checkType(schemaDiff, usage);</span>
-<span class="fc" id="L32">		checkProperties(schemaDiff, usage);</span>
-<span class="fc" id="L33">		checkRequired(schemaDiff, usage);</span>
-<span class="fc" id="L34">		checkEnum(schemaDiff, usage);</span>
-<span class="fc" id="L35">		checkLimit(schemaDiff, &quot;minLength&quot;,</span>
-<span class="fc" id="L36">			select(usage, ApiCompatibilityChange.SCHEMA_MIN_LENGTH_INCREASED, ApiCompatibilityChange.RESPONSE_MIN_LENGTH_INCREASED),</span>
-<span class="fc" id="L37">			select(usage, ApiCompatibilityChange.SCHEMA_MIN_LENGTH_DECREASED, ApiCompatibilityChange.RESPONSE_MIN_LENGTH_DECREASED));</span>
-<span class="fc" id="L38">		checkLimit(schemaDiff, &quot;maxLength&quot;,</span>
-<span class="fc" id="L39">			select(usage, ApiCompatibilityChange.SCHEMA_MAX_LENGTH_INCREASED, ApiCompatibilityChange.RESPONSE_MAX_LENGTH_INCREASED),</span>
-<span class="fc" id="L40">			select(usage, ApiCompatibilityChange.SCHEMA_MAX_LENGTH_DECREASED, ApiCompatibilityChange.RESPONSE_MAX_LENGTH_DECREASED));</span>
-<span class="fc" id="L41">		checkLimit(schemaDiff, &quot;minimum&quot;,</span>
-<span class="fc" id="L42">			select(usage, ApiCompatibilityChange.SCHEMA_MINIMUM_INCREASED, ApiCompatibilityChange.RESPONSE_MINIMUM_INCREASED),</span>
-<span class="fc" id="L43">			select(usage, ApiCompatibilityChange.SCHEMA_MINIMUM_DECREASED, ApiCompatibilityChange.RESPONSE_MINIMUM_DECREASED));</span>
-<span class="fc" id="L44">		checkLimit(schemaDiff, &quot;maximum&quot;,</span>
-<span class="fc" id="L45">			select(usage, ApiCompatibilityChange.SCHEMA_MAXIMUM_INCREASED, ApiCompatibilityChange.RESPONSE_MAXIMUM_INCREASED),</span>
-<span class="fc" id="L46">			select(usage, ApiCompatibilityChange.SCHEMA_MAXIMUM_DECREASED, ApiCompatibilityChange.RESPONSE_MAXIMUM_DECREASED));</span>
-<span class="fc bfc" id="L47" title="All 2 branches covered.">		if (usage != Usage.MESSAGE) {</span>
-<span class="fc" id="L48">			checkItems(schemaDiff, usage);</span>
-<span class="fc" id="L49">			checkAllOf(schemaDiff, usage);</span>
-		}
-<span class="fc" id="L51">	}</span>
+<span class="fc" id="L45">		check(schemaDiff, usage, new Scope(schemaDiff, new HashSet&lt;&gt;()));</span>
+<span class="fc" id="L46">	}</span>
+
+	private static void check(ObjectDiff schemaDiff, Usage usage, Scope scope) {
+<span class="fc" id="L49">		checkType(schemaDiff, usage);</span>
+<span class="fc" id="L50">		checkProperties(schemaDiff, usage, scope);</span>
+<span class="fc" id="L51">		checkRequired(schemaDiff, usage, scope);</span>
+<span class="fc" id="L52">		checkValues(schemaDiff, usage);</span>
+<span class="fc" id="L53">		checkPattern(schemaDiff, usage);</span>
+<span class="fc" id="L54">		checkFormat(schemaDiff, usage);</span>
+<span class="fc" id="L55">		checkLimit(schemaDiff, &quot;minLength&quot;, true,</span>
+<span class="fc" id="L56">			select(usage, ApiCompatibilityChange.SCHEMA_MIN_LENGTH_INCREASED, ApiCompatibilityChange.RESPONSE_MIN_LENGTH_INCREASED),</span>
+<span class="fc" id="L57">			select(usage, ApiCompatibilityChange.SCHEMA_MIN_LENGTH_DECREASED, ApiCompatibilityChange.RESPONSE_MIN_LENGTH_DECREASED));</span>
+<span class="fc" id="L58">		checkLimit(schemaDiff, &quot;maxLength&quot;, false,</span>
+<span class="fc" id="L59">			select(usage, ApiCompatibilityChange.SCHEMA_MAX_LENGTH_INCREASED, ApiCompatibilityChange.RESPONSE_MAX_LENGTH_INCREASED),</span>
+<span class="fc" id="L60">			select(usage, ApiCompatibilityChange.SCHEMA_MAX_LENGTH_DECREASED, ApiCompatibilityChange.RESPONSE_MAX_LENGTH_DECREASED));</span>
+<span class="fc" id="L61">		checkLimit(schemaDiff, &quot;minItems&quot;, true,</span>
+<span class="fc" id="L62">			select(usage, ApiCompatibilityChange.SCHEMA_MIN_ITEMS_INCREASED, ApiCompatibilityChange.RESPONSE_MIN_ITEMS_INCREASED),</span>
+<span class="fc" id="L63">			select(usage, ApiCompatibilityChange.SCHEMA_MIN_ITEMS_DECREASED, ApiCompatibilityChange.RESPONSE_MIN_ITEMS_DECREASED));</span>
+<span class="fc" id="L64">		checkLimit(schemaDiff, &quot;maxItems&quot;, false,</span>
+<span class="fc" id="L65">			select(usage, ApiCompatibilityChange.SCHEMA_MAX_ITEMS_INCREASED, ApiCompatibilityChange.RESPONSE_MAX_ITEMS_INCREASED),</span>
+<span class="fc" id="L66">			select(usage, ApiCompatibilityChange.SCHEMA_MAX_ITEMS_DECREASED, ApiCompatibilityChange.RESPONSE_MAX_ITEMS_DECREASED));</span>
+<span class="fc" id="L67">		checkRange(schemaDiff, &quot;minimum&quot;, &quot;exclusiveMinimum&quot;, true,</span>
+<span class="fc" id="L68">			select(usage, ApiCompatibilityChange.SCHEMA_MINIMUM_INCREASED, ApiCompatibilityChange.RESPONSE_MINIMUM_INCREASED),</span>
+<span class="fc" id="L69">			select(usage, ApiCompatibilityChange.SCHEMA_MINIMUM_DECREASED, ApiCompatibilityChange.RESPONSE_MINIMUM_DECREASED));</span>
+<span class="fc" id="L70">		checkRange(schemaDiff, &quot;maximum&quot;, &quot;exclusiveMaximum&quot;, false,</span>
+<span class="fc" id="L71">			select(usage, ApiCompatibilityChange.SCHEMA_MAXIMUM_INCREASED, ApiCompatibilityChange.RESPONSE_MAXIMUM_INCREASED),</span>
+<span class="fc" id="L72">			select(usage, ApiCompatibilityChange.SCHEMA_MAXIMUM_DECREASED, ApiCompatibilityChange.RESPONSE_MAXIMUM_DECREASED));</span>
+<span class="fc" id="L73">		checkLimit(schemaDiff, &quot;minProperties&quot;, true,</span>
+<span class="fc" id="L74">			select(usage, ApiCompatibilityChange.SCHEMA_MIN_PROPERTIES_INCREASED, ApiCompatibilityChange.RESPONSE_MIN_PROPERTIES_INCREASED),</span>
+<span class="fc" id="L75">			select(usage, ApiCompatibilityChange.SCHEMA_MIN_PROPERTIES_DECREASED, ApiCompatibilityChange.RESPONSE_MIN_PROPERTIES_DECREASED));</span>
+<span class="fc" id="L76">		checkLimit(schemaDiff, &quot;maxProperties&quot;, false,</span>
+<span class="fc" id="L77">			select(usage, ApiCompatibilityChange.SCHEMA_MAX_PROPERTIES_INCREASED, ApiCompatibilityChange.RESPONSE_MAX_PROPERTIES_INCREASED),</span>
+<span class="fc" id="L78">			select(usage, ApiCompatibilityChange.SCHEMA_MAX_PROPERTIES_DECREASED, ApiCompatibilityChange.RESPONSE_MAX_PROPERTIES_DECREASED));</span>
+<span class="fc" id="L79">		checkUniqueItems(schemaDiff, usage);</span>
+<span class="fc" id="L80">		checkMultipleOf(schemaDiff, usage);</span>
+<span class="fc" id="L81">		checkAdditionalProperties(schemaDiff, usage, scope);</span>
+<span class="fc" id="L82">		checkDiscriminator(schemaDiff);</span>
+<span class="fc" id="L83">		checkAlternatives(schemaDiff, &quot;oneOf&quot;, usage, scope);</span>
+<span class="fc" id="L84">		checkAlternatives(schemaDiff, &quot;anyOf&quot;, usage, scope);</span>
+<span class="fc" id="L85">		checkItems(schemaDiff, usage, scope);</span>
+<span class="fc" id="L86">		checkAllOf(schemaDiff, usage, scope);</span>
+<span class="fc" id="L87">	}</span>
 
 	private static ApiCompatibilityChange select(Usage usage, ApiCompatibilityChange change, ApiCompatibilityChange responseChange) {
-<span class="fc bfc" id="L54" title="All 2 branches covered.">		return usage == Usage.RESPONSE ? responseChange : change;</span>
+<span class="fc bfc" id="L90" title="All 2 branches covered.">		return usage == Usage.RESPONSE ? responseChange : change;</span>
 	}
 
-	private static void checkItems(ObjectDiff schemaDiff, Usage usage) {
-<span class="fc" id="L58">		ObjectDiff itemsDiff = schemaDiff.getObjectDiffs().get(&quot;items&quot;);</span>
-<span class="fc bfc" id="L59" title="All 2 branches covered.">		if (itemsDiff != null) {</span>
-<span class="fc" id="L60">			check(itemsDiff, usage);</span>
+	private static void checkItems(ObjectDiff schemaDiff, Usage usage, Scope scope) {
+<span class="fc" id="L94">		ObjectDiff itemsDiff = schemaDiff.getObjectDiffs().get(&quot;items&quot;);</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">		if (itemsDiff != null) {</span>
+<span class="fc" id="L96">			check(itemsDiff, usage, scope.of(itemsDiff));</span>
 		}
-<span class="fc" id="L62">	}</span>
-
-	private static void checkAllOf(ObjectDiff schemaDiff, Usage usage) {
-<span class="fc" id="L65">		ListDiff allOfDiff = schemaDiff.getListDiffs().get(&quot;allOf&quot;);</span>
-<span class="fc bfc" id="L66" title="All 2 branches covered.">		if (allOfDiff != null) {</span>
-<span class="fc bfc" id="L67" title="All 2 branches covered.">			for (ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry : allOfDiff.getListDiffsEntries()) {</span>
-<span class="pc bpc" id="L68" title="1 of 2 branches missed.">				if (listDiffEntry.getObjectDiff() != null) {</span>
-<span class="fc" id="L69">					check(listDiffEntry.getObjectDiff(), usage);</span>
+<span class="fc" id="L98">		ListDiff prefixItemsDiff = schemaDiff.getListDiffs().get(&quot;prefixItems&quot;);</span>
+<span class="fc bfc" id="L99" title="All 2 branches covered.">		if (prefixItemsDiff != null) {</span>
+<span class="fc bfc" id="L100" title="All 2 branches covered.">			for (ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry : prefixItemsDiff.getListDiffsEntries()) {</span>
+<span class="pc bpc" id="L101" title="1 of 2 branches missed.">				if (listDiffEntry.getObjectDiff() != null) {</span>
+<span class="fc" id="L102">					check(listDiffEntry.getObjectDiff(), usage, scope.of(listDiffEntry.getObjectDiff()));</span>
 				}
-<span class="fc" id="L71">			}</span>
+<span class="fc" id="L104">			}</span>
 		}
-<span class="fc" id="L73">	}</span>
+<span class="fc" id="L106">	}</span>
 
-	private static void checkRequired(ObjectDiff schemaDiff, Usage usage) {
-<span class="fc" id="L76">		ListDiff requiredDiff = schemaDiff.getListDiffs().get(&quot;required&quot;);</span>
-<span class="fc bfc" id="L77" title="All 2 branches covered.">		if (requiredDiff != null) {</span>
-<span class="fc bfc" id="L78" title="All 2 branches covered.">			for (ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry : requiredDiff.getListDiffsEntries()) {</span>
-<span class="fc" id="L79">				ChangeStatus changeStatus = listDiffEntry.getChangeStatus();</span>
-<span class="fc bfc" id="L80" title="All 3 branches covered.">				switch (changeStatus) {</span>
-					case ADDED:
-<span class="fc" id="L82">						listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_ADDED));</span>
-<span class="fc" id="L83">						break;</span>
-					case REMOVED:
-<span class="fc" id="L85">						listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_REMOVED));</span>
-						break;
-				}
-<span class="fc" id="L88">			}</span>
+	private static void checkAllOf(ObjectDiff schemaDiff, Usage usage, Scope scope) {
+<span class="fc" id="L109">		ListDiff allOfDiff = schemaDiff.getListDiffs().get(&quot;allOf&quot;);</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">		if (allOfDiff == null) {</span>
+<span class="fc" id="L111">			return;</span>
 		}
-<span class="fc" id="L90">	}</span>
+<span class="fc bfc" id="L113" title="All 4 branches covered.">		if (allOfDiff.isEmpty() &amp;&amp; isAddedOrRemoved(allOfDiff)) {</span>
+<span class="fc bfc" id="L114" title="All 2 branches covered.">			boolean added = allOfDiff.getChangeStatus() == ChangeStatus.ADDED;</span>
+<span class="fc bfc" id="L115" title="All 4 branches covered.">			for (Object member : added ? allOfDiff.getNewValue() : allOfDiff.getOldValue()) {</span>
+<span class="fc" id="L116">				rateMember(member, added, usage, scope, allOfDiff);</span>
+<span class="fc" id="L117">			}</span>
+		}
+<span class="fc bfc" id="L119" title="All 2 branches covered.">		for (ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry : allOfDiff.getListDiffsEntries()) {</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">			if (listDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L121">				rateMember(listDiffEntry.getNewValue(), true, usage, scope, listDiffEntry);</span>
+<span class="fc bfc" id="L122" title="All 2 branches covered.">			} else if (listDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L123">				rateMember(listDiffEntry.getOldValue(), false, usage, scope, listDiffEntry);</span>
+<span class="pc bpc" id="L124" title="1 of 2 branches missed.">			} else if (listDiffEntry.getObjectDiff() != null) {</span>
+				// the elements describe the same object, hence properties can be moved between them
+<span class="fc" id="L126">				check(listDiffEntry.getObjectDiff(), usage, scope);</span>
+			}
+<span class="fc" id="L128">		}</span>
+<span class="fc" id="L129">	}</span>
 
-	private static void checkProperties(ObjectDiff schemaDiff, Usage usage) {
-<span class="fc" id="L93">		MapDiff propertiesDiff = schemaDiff.getMapDiffs().get(&quot;properties&quot;);</span>
-<span class="fc bfc" id="L94" title="All 2 branches covered.">		if (propertiesDiff != null) {</span>
-<span class="fc bfc" id="L95" title="All 2 branches covered.">			for (Map.Entry&lt;String, MapDiff.MapDiffEntry&gt; mapEntry : propertiesDiff.getMapDiffEntries().entrySet()) {</span>
-<span class="fc" id="L96">				MapDiff.MapDiffEntry mapDiffEntry = mapEntry.getValue();</span>
-<span class="fc bfc" id="L97" title="All 2 branches covered.">				if (mapDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {</span>
-<span class="fc" id="L98">					mapDiffEntry.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_PROPERTY_ADDED);</span>
-<span class="fc bfc" id="L99" title="All 2 branches covered.">					if (isRequiredAdded(schemaDiff, mapEntry.getKey())) {</span>
-<span class="fc" id="L100">						mapDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_ADDED));</span>
+	/** Rates the properties of an element of allOf that exists in one version only. */
+	private static void rateMember(Object member, boolean added, Usage usage, Scope scope, HasCompatibilityChanges diff) {
+<span class="fc" id="L133">		ObjectProperties own = new ObjectProperties(member);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">		for (String property : own.definitions.keySet()) {</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">			if (added) {</span>
+<span class="fc" id="L136">				rateAdded(property, scope, diff);</span>
+			} else {
+<span class="fc" id="L138">				rateRemoved(property, usage, scope, diff);</span>
+			}
+<span class="fc" id="L140">		}</span>
+<span class="fc bfc" id="L141" title="All 2 branches covered.">		for (String property : own.required) {</span>
+<span class="fc" id="L142">			rateRequired(property, added, usage, scope, diff);</span>
+<span class="fc" id="L143">		}</span>
+<span class="fc" id="L144">	}</span>
+
+	/** A property that is defined at another place of the object in the old version is not new. */
+	private static void rateAdded(String property, Scope scope, HasCompatibilityChanges diff) {
+<span class="fc bfc" id="L148" title="All 2 branches covered.">		if (!scope.oldProperties.contains(property)) {</span>
+<span class="fc" id="L149">			addOnce(diff, ApiCompatibilityChange.SCHEMA_PROPERTY_ADDED);</span>
+		}
+<span class="fc" id="L151">	}</span>
+
+	/** A property that is defined at another place of the object in the new version is not removed, but it can differ. */
+	private static void rateRemoved(String property, Usage usage, Scope scope, HasCompatibilityChanges diff) {
+<span class="fc bfc" id="L155" title="All 2 branches covered.">		if (scope.newProperties.contains(property)) {</span>
+<span class="fc" id="L156">			rateMoved(property, usage, scope, diff);</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">		} else if (scope.oldProperties.isExcluded(property, usage)) {</span>
+			// has not been part of the data before
+<span class="fc" id="L159">			addOnce(diff, ApiCompatibilityChange.SCHEMA_PROPERTY_REMOVED);</span>
+		} else {
+<span class="fc" id="L161">			addOnce(diff, select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REMOVED));</span>
+		}
+<span class="fc" id="L163">	}</span>
+
+	private static void rateMoved(String property, Usage usage, Scope scope, HasCompatibilityChanges diff) {
+<span class="fc" id="L166">		List&lt;Model&gt; oldDefinitions = scope.oldProperties.definitions.get(property);</span>
+<span class="fc" id="L167">		List&lt;Model&gt; newDefinitions = scope.newProperties.definitions.get(property);</span>
+<span class="pc bpc" id="L168" title="2 of 4 branches missed.">		if (oldDefinitions.size() != 1 || newDefinitions.size() != 1) {</span>
+			// it is unknown which of the definitions belong together
+<span class="nc" id="L170">			return;</span>
+		}
+<span class="fc" id="L172">		Model oldDefinition = oldDefinitions.get(0);</span>
+<span class="fc" id="L173">		Model newDefinition = newDefinitions.get(0);</span>
+<span class="fc bfc" id="L174" title="All 2 branches covered.">		if (scope.moved.add(Arrays.asList(oldDefinition, newDefinition))) {</span>
+<span class="fc" id="L175">			ObjectDiff propertyDiff = ObjectDiff.compare(oldDefinition.getClass(), oldDefinition, newDefinition);</span>
+<span class="fc" id="L176">			check(propertyDiff, usage, scope.of(propertyDiff));</span>
+<span class="fc" id="L177">			checkAccess(property, propertyDiff, usage, scope);</span>
+<span class="fc" id="L178">			ApiCompatibilityCheck.findChanges(propertyDiff).forEach(change -&gt; addOnce(diff, change));</span>
+		}
+<span class="fc" id="L180">	}</span>
+
+	private static void rateRequired(String property, boolean added, Usage usage, Scope scope, HasCompatibilityChanges diff) {
+<span class="fc bfc" id="L183" title="All 2 branches covered.">		ObjectProperties own = added ? scope.newProperties : scope.oldProperties;</span>
+<span class="fc bfc" id="L184" title="All 2 branches covered.">		ObjectProperties other = added ? scope.oldProperties : scope.newProperties;</span>
+<span class="fc bfc" id="L185" title="All 6 branches covered.">		if (!own.required.contains(property) || other.required.contains(property) || own.isExcluded(property, usage)) {</span>
+<span class="fc" id="L186">			return;</span>
+		}
+<span class="fc bfc" id="L188" title="All 2 branches covered.">		addOnce(diff, added</span>
+<span class="fc" id="L189">			? select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_ADDED)</span>
+<span class="fc" id="L190">			: select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REQUIRED_REMOVED));</span>
+<span class="fc" id="L191">	}</span>
+
+	private static void addOnce(HasCompatibilityChanges diff, ApiCompatibilityChange change) {
+<span class="pc bpc" id="L194" title="1 of 2 branches missed.">		if (!diff.getApiCompatibilityChanges().contains(change)) {</span>
+<span class="fc" id="L195">			diff.addCompatibilityChange(change);</span>
+		}
+<span class="fc" id="L197">	}</span>
+
+	/** The object a schema belongs to: a schema and the elements of its allOf describe the same object. */
+	private static class Scope {
+		private final ObjectProperties oldProperties;
+		private final ObjectProperties newProperties;
+		/** the definitions of moved properties that have been compared, a recursive schema can contain itself */
+		private final Set&lt;List&lt;Model&gt;&gt; moved;
+
+<span class="fc" id="L206">		Scope(ObjectDiff schemaDiff, Set&lt;List&lt;Model&gt;&gt; moved) {</span>
+<span class="fc" id="L207">			this.oldProperties = new ObjectProperties(schemaDiff.getOldValue());</span>
+<span class="fc" id="L208">			this.newProperties = new ObjectProperties(schemaDiff.getNewValue());</span>
+<span class="fc" id="L209">			this.moved = moved;</span>
+<span class="fc" id="L210">		}</span>
+
+		/** Returns the scope of another object that is part of this one. */
+		Scope of(ObjectDiff schemaDiff) {
+<span class="fc" id="L214">			return new Scope(schemaDiff, moved);</span>
+		}
+	}
+
+	/** The properties of a schema including those of the elements of allOf. */
+	private static class ObjectProperties {
+<span class="fc" id="L220">		private final Map&lt;String, List&lt;Model&gt;&gt; definitions = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L221">		private final Set&lt;String&gt; required = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L222">		private final Set&lt;Object&gt; visited = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
+
+<span class="fc" id="L224">		ObjectProperties(Object schema) {</span>
+<span class="fc" id="L225">			add(schema);</span>
+<span class="fc" id="L226">		}</span>
+
+		boolean contains(String property) {
+<span class="fc" id="L229">			return definitions.containsKey(property);</span>
+		}
+
+		/** Properties that are only read are not part of requests, those that are only written are not part of responses. */
+		boolean isExcluded(String property, Usage usage) {
+<span class="fc" id="L234">			return definitions.getOrDefault(property, Collections.emptyList()).stream()</span>
+<span class="fc" id="L235">				.flatMap(definition -&gt; Stream.of(definition, Reference.contentOf(definition)))</span>
+<span class="fc" id="L236">				.filter(Schema.class::isInstance)</span>
+<span class="fc" id="L237">				.map(Schema.class::cast)</span>
+<span class="fc bfc" id="L238" title="All 8 branches covered.">				.anyMatch(schema -&gt; usage == Usage.REQUEST &amp;&amp; schema.isReadOnly() || usage == Usage.RESPONSE &amp;&amp; schema.isWriteOnly());</span>
+		}
+
+		private void add(Object element) {
+<span class="fc" id="L242">			Object content = Reference.contentOf(element);</span>
+<span class="pc bpc" id="L243" title="1 of 4 branches missed.">			if (content == null || !visited.add(content)) {</span>
+<span class="fc" id="L244">				return;</span>
+			}
+<span class="fc bfc" id="L246" title="All 2 branches covered.">			if (content instanceof Schema) {</span>
+<span class="fc" id="L247">				Schema schema = (Schema) content;</span>
+<span class="fc" id="L248">				add(schema.getProperties(), schema.getRequired(), schema.getAllOf());</span>
+<span class="pc bpc" id="L249" title="1 of 2 branches missed.">			} else if (content instanceof jopenapicmp.model.asyncapi.Schema) {</span>
+<span class="fc" id="L250">				jopenapicmp.model.asyncapi.Schema schema = (jopenapicmp.model.asyncapi.Schema) content;</span>
+<span class="fc" id="L251">				add(schema.getProperties(), schema.getRequired(), schema.getAllOf());</span>
+			}
+<span class="fc" id="L253">		}</span>
+
+		private void add(Map&lt;String, ? extends Model&gt; properties, List&lt;String&gt; requiredProperties, List&lt;?&gt; allOf) {
+<span class="pc bpc" id="L256" title="1 of 2 branches missed.">			if (properties != null) {</span>
+<span class="fc" id="L257">				properties.forEach((name, definition) -&gt; {</span>
+<span class="pc bpc" id="L258" title="1 of 2 branches missed.">					if (definition != null) {</span>
+<span class="fc" id="L259">						definitions.computeIfAbsent(name, k -&gt; new ArrayList&lt;&gt;()).add(definition);</span>
 					}
-<span class="fc bfc" id="L102" title="All 2 branches covered.">				} else if (mapDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L103">					mapDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PROPERTY_REMOVED, ApiCompatibilityChange.RESPONSE_PROPERTY_REMOVED));</span>
-				} else {
-<span class="fc" id="L105">					check(mapDiffEntry.getObjectDiff(), usage);</span>
-				}
-<span class="fc" id="L107">			}</span>
-		}
-<span class="fc" id="L109">	}</span>
-
-	private static boolean isRequiredAdded(ObjectDiff schemaDiff, String property) {
-<span class="fc" id="L112">		ListDiff requiredDiff = schemaDiff.getListDiffs().get(&quot;required&quot;);</span>
-<span class="pc bpc" id="L113" title="1 of 2 branches missed.">		ListDiff.ListDiffEntry&lt;String&gt; requiredEntry = requiredDiff == null ? null : requiredDiff.getListDiffEntryByName(property);</span>
-<span class="pc bpc" id="L114" title="1 of 4 branches missed.">		return requiredEntry != null &amp;&amp; requiredEntry.getChangeStatus() == ChangeStatus.ADDED;</span>
+<span class="fc" id="L261">				});</span>
+			}
+<span class="pc bpc" id="L263" title="1 of 2 branches missed.">			if (requiredProperties != null) {</span>
+<span class="fc" id="L264">				required.addAll(requiredProperties);</span>
+			}
+<span class="fc bfc" id="L266" title="All 2 branches covered.">			if (allOf != null) {</span>
+<span class="fc" id="L267">				allOf.forEach(this::add);</span>
+			}
+<span class="fc" id="L269">		}</span>
 	}
+
+	private static void checkRequired(ObjectDiff schemaDiff, Usage usage, Scope scope) {
+<span class="fc" id="L273">		ListDiff requiredDiff = schemaDiff.getListDiffs().get(&quot;required&quot;);</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">		if (requiredDiff != null) {</span>
+<span class="fc bfc" id="L275" title="All 2 branches covered.">			for (ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry : requiredDiff.getListDiffsEntries()) {</span>
+<span class="fc bfc" id="L276" title="All 2 branches covered.">				if (listDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L277">					rateRequired((String) listDiffEntry.getNewValue(), true, usage, scope, listDiffEntry);</span>
+<span class="fc bfc" id="L278" title="All 2 branches covered.">				} else if (listDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L279">					rateRequired((String) listDiffEntry.getOldValue(), false, usage, scope, listDiffEntry);</span>
+				}
+<span class="fc" id="L281">			}</span>
+		}
+<span class="fc" id="L283">	}</span>
+
+	private static void checkProperties(ObjectDiff schemaDiff, Usage usage, Scope scope) {
+<span class="fc" id="L286">		MapDiff propertiesDiff = schemaDiff.getMapDiffs().get(&quot;properties&quot;);</span>
+<span class="fc bfc" id="L287" title="All 2 branches covered.">		if (propertiesDiff != null) {</span>
+<span class="fc bfc" id="L288" title="All 2 branches covered.">			for (Map.Entry&lt;String, MapDiff.MapDiffEntry&gt; mapEntry : propertiesDiff.getMapDiffEntries().entrySet()) {</span>
+<span class="fc" id="L289">				String property = mapEntry.getKey();</span>
+<span class="fc" id="L290">				MapDiff.MapDiffEntry mapDiffEntry = mapEntry.getValue();</span>
+<span class="fc bfc" id="L291" title="All 2 branches covered.">				if (mapDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L292">					rateAdded(property, scope, mapDiffEntry);</span>
+<span class="fc" id="L293">					rateRequired(property, true, usage, scope, mapDiffEntry);</span>
+<span class="fc bfc" id="L294" title="All 2 branches covered.">				} else if (mapDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L295">					rateRemoved(property, usage, scope, mapDiffEntry);</span>
+				} else {
+<span class="fc" id="L297">					check(mapDiffEntry.getObjectDiff(), usage, scope.of(mapDiffEntry.getObjectDiff()));</span>
+<span class="fc" id="L298">					checkAccess(property, mapDiffEntry.getObjectDiff(), usage, scope);</span>
+				}
+<span class="fc" id="L300">			}</span>
+		}
+<span class="fc" id="L302">	}</span>
+
+	/** Properties that are only read are not part of requests, those that are only written are not part of responses. */
+	private static void checkAccess(String property, ObjectDiff propertyDiff, Usage usage, Scope scope) {
+<span class="fc bfc" id="L306" title="All 2 branches covered.">		if (usage == Usage.REQUEST) {</span>
+<span class="fc" id="L307">			checkFlag(propertyDiff, &quot;readOnly&quot;, ApiCompatibilityChange.SCHEMA_PROPERTY_READ_ONLY_ADDED, ApiCompatibilityChange.SCHEMA_PROPERTY_READ_ONLY_REMOVED);</span>
+<span class="fc" id="L308">			BooleanDiff readOnlyDiff = propertyDiff.getBooleanDiffs().get(&quot;readOnly&quot;);</span>
+<span class="fc" id="L309">			boolean required = scope.newProperties.required.contains(property);</span>
+<span class="pc bpc" id="L310" title="2 of 8 branches missed.">			if (required &amp;&amp; readOnlyDiff != null &amp;&amp; readOnlyDiff.isOldValue() &amp;&amp; !readOnlyDiff.isNewValue()) {</span>
+<span class="fc" id="L311">				readOnlyDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED);</span>
+			}
+<span class="fc bfc" id="L313" title="All 2 branches covered.">		} else if (usage == Usage.RESPONSE) {</span>
+<span class="fc" id="L314">			checkFlag(propertyDiff, &quot;writeOnly&quot;, ApiCompatibilityChange.RESPONSE_PROPERTY_WRITE_ONLY_ADDED, ApiCompatibilityChange.RESPONSE_PROPERTY_WRITE_ONLY_REMOVED);</span>
+		}
+<span class="fc" id="L316">	}</span>
 
 	private static void checkType(ObjectDiff schemaDiff, Usage usage) {
-<span class="fc" id="L118">		StringDiff typeDiff = schemaDiff.getStringDiffs().get(&quot;type&quot;);</span>
-<span class="fc bfc" id="L119" title="All 2 branches covered.">		if (typeDiff != null) {</span>
-<span class="fc bfc" id="L120" title="All 2 branches covered.">			if (typeDiff.getChangeStatus() == ChangeStatus.CHANGED) {</span>
-<span class="fc" id="L121">				Set&lt;String&gt; oldTypes = toTypes(typeDiff.getOldValue());</span>
-<span class="fc" id="L122">				Set&lt;String&gt; newTypes = toTypes(typeDiff.getNewValue());</span>
-<span class="fc bfc" id="L123" title="All 2 branches covered.">				if (newTypes.containsAll(oldTypes)) {</span>
-<span class="fc" id="L124">					typeDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_TYPE_EXTENDED, ApiCompatibilityChange.RESPONSE_TYPE_EXTENDED));</span>
-<span class="fc bfc" id="L125" title="All 2 branches covered.">				} else if (oldTypes.containsAll(newTypes)) {</span>
-<span class="fc" id="L126">					typeDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_TYPE_RESTRICTED, ApiCompatibilityChange.RESPONSE_TYPE_RESTRICTED));</span>
-				} else {
-<span class="fc" id="L128">					typeDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_TYPE_CHANGED);</span>
-				}
-			}
+<span class="fc" id="L319">		StringDiff typeDiff = schemaDiff.getStringDiffs().get(&quot;type&quot;);</span>
+<span class="fc bfc" id="L320" title="All 2 branches covered.">		if (typeDiff == null) {</span>
+<span class="fc" id="L321">			return;</span>
 		}
-<span class="fc" id="L132">	}</span>
+<span class="fc" id="L323">		BooleanDiff nullableDiff = schemaDiff.getBooleanDiffs().get(&quot;nullable&quot;);</span>
+<span class="fc bfc" id="L324" title="All 4 branches covered.">		Set&lt;String&gt; oldTypes = toTypes(typeDiff.getOldValue(), nullableDiff != null &amp;&amp; nullableDiff.isOldValue());</span>
+<span class="fc bfc" id="L325" title="All 4 branches covered.">		Set&lt;String&gt; newTypes = toTypes(typeDiff.getNewValue(), nullableDiff != null &amp;&amp; nullableDiff.isNewValue());</span>
+<span class="fc bfc" id="L326" title="All 2 branches covered.">		if (oldTypes.equals(newTypes)) {</span>
+<span class="fc" id="L327">			return;</span>
+		}
+<span class="fc bfc" id="L329" title="All 2 branches covered.">		HasCompatibilityChanges diff = typeDiff.getChangeStatus() == ChangeStatus.UNCHANGED ? nullableDiff : typeDiff;</span>
+<span class="fc bfc" id="L330" title="All 4 branches covered.">		if (oldTypes.isEmpty() || newTypes.isEmpty()) {</span>
+			// a schema without a type allows all types, unless its type follows from other attributes
+<span class="fc bfc" id="L332" title="All 2 branches covered.">			if (!hasImplicitType(schemaDiff)) {</span>
+<span class="fc bfc" id="L333" title="All 2 branches covered.">				diff.addCompatibilityChange(newTypes.isEmpty() ? extended(usage) : restricted(usage));</span>
+			}
+<span class="fc bfc" id="L335" title="All 2 branches covered.">		} else if (newTypes.containsAll(oldTypes)) {</span>
+<span class="fc" id="L336">			diff.addCompatibilityChange(extended(usage));</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">		} else if (oldTypes.containsAll(newTypes)) {</span>
+<span class="fc" id="L338">			diff.addCompatibilityChange(restricted(usage));</span>
+		} else {
+<span class="fc" id="L340">			diff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_TYPE_CHANGED);</span>
+		}
+<span class="fc" id="L342">	}</span>
 
-	/** A schema can have a list of types, e.g. &lt;code&gt;[null, string]&lt;/code&gt;. */
-	private static Set&lt;String&gt; toTypes(String type) {
-<span class="fc" id="L136">		return new HashSet&lt;&gt;(Arrays.asList(type.replaceAll(&quot;[\\[\\]]&quot;, &quot;&quot;).split(&quot;, &quot;)));</span>
+	private static ApiCompatibilityChange extended(Usage usage) {
+<span class="fc" id="L345">		return select(usage, ApiCompatibilityChange.SCHEMA_TYPE_EXTENDED, ApiCompatibilityChange.RESPONSE_TYPE_EXTENDED);</span>
+	}
+
+	private static ApiCompatibilityChange restricted(Usage usage) {
+<span class="fc" id="L349">		return select(usage, ApiCompatibilityChange.SCHEMA_TYPE_RESTRICTED, ApiCompatibilityChange.RESPONSE_TYPE_RESTRICTED);</span>
+	}
+
+	/** Specifications often omit the type of objects, arrays and composed schemas. */
+	private static boolean hasImplicitType(ObjectDiff schemaDiff) {
+<span class="fc" id="L354">		MapDiff propertiesDiff = schemaDiff.getMapDiffs().get(&quot;properties&quot;);</span>
+<span class="fc" id="L355">		ObjectDiff itemsDiff = schemaDiff.getObjectDiffs().get(&quot;items&quot;);</span>
+<span class="pc bpc" id="L356" title="2 of 6 branches missed.">		return propertiesDiff != null &amp;&amp; !propertiesDiff.isEmpty()</span>
+<span class="pc bpc" id="L357" title="1 of 2 branches missed.">			|| itemsDiff != null &amp;&amp; !itemsDiff.isNull()</span>
+<span class="fc" id="L358">			|| Stream.of(&quot;allOf&quot;, &quot;anyOf&quot;, &quot;oneOf&quot;).map(schemaDiff.getListDiffs()::get)</span>
+<span class="pc bpc" id="L359" title="4 of 8 branches missed.">				.anyMatch(listDiff -&gt; listDiff != null &amp;&amp; (listDiff.getOldValue() != null || listDiff.getNewValue() != null));</span>
+	}
+
+	/**
+	 * A schema can have a list of types, e.g. &lt;code&gt;[null, string]&lt;/code&gt;.
+	 *
+	 * @return empty if the type is not specified
+	 */
+	private static Set&lt;String&gt; toTypes(String type, boolean nullable) {
+<span class="fc bfc" id="L368" title="All 2 branches covered.">		if (type == null) {</span>
+<span class="fc" id="L369">			return Collections.emptySet();</span>
+		}
+<span class="fc" id="L371">		Set&lt;String&gt; types = new HashSet&lt;&gt;(Arrays.asList(type.replaceAll(&quot;[\\[\\]]&quot;, &quot;&quot;).split(&quot;, &quot;)));</span>
+<span class="fc bfc" id="L372" title="All 2 branches covered.">		if (nullable) {</span>
+<span class="fc" id="L373">			types.add(&quot;null&quot;);</span>
+		}
+<span class="fc" id="L375">		return types;</span>
+	}
+
+	/** A constant is the same as an enum with a single value. */
+	private static void checkValues(ObjectDiff schemaDiff, Usage usage) {
+<span class="fc" id="L380">		StringDiff constantDiff = schemaDiff.getStringDiffs().get(&quot;constant&quot;);</span>
+<span class="fc bfc" id="L381" title="All 4 branches covered.">		if (constantDiff == null || constantDiff.getChangeStatus() == ChangeStatus.UNCHANGED) {</span>
+<span class="fc" id="L382">			checkEnum(schemaDiff, usage);</span>
+<span class="fc" id="L383">			return;</span>
+		}
+<span class="fc" id="L385">		ListDiff enumDiff = schemaDiff.getListDiffs().get(&quot;enumeration&quot;);</span>
+<span class="pc bpc" id="L386" title="1 of 2 branches missed.">		Set&lt;String&gt; oldValues = toValues(constantDiff.getOldValue(), enumDiff == null ? null : enumDiff.getOldValue());</span>
+<span class="pc bpc" id="L387" title="1 of 2 branches missed.">		Set&lt;String&gt; newValues = toValues(constantDiff.getNewValue(), enumDiff == null ? null : enumDiff.getNewValue());</span>
+<span class="fc bfc" id="L388" title="All 2 branches covered.">		if (oldValues.equals(newValues)) {</span>
+<span class="fc" id="L389">			return;</span>
+		}
+<span class="fc bfc" id="L391" title="All 6 branches covered.">		if (newValues.isEmpty() || !oldValues.isEmpty() &amp;&amp; newValues.containsAll(oldValues)) {</span>
+<span class="fc" id="L392">			constantDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_CONST_REMOVED, ApiCompatibilityChange.RESPONSE_CONST_REMOVED));</span>
+<span class="fc bfc" id="L393" title="All 4 branches covered.">		} else if (oldValues.isEmpty() || oldValues.containsAll(newValues)) {</span>
+<span class="fc" id="L394">			constantDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_CONST_ADDED, ApiCompatibilityChange.RESPONSE_CONST_ADDED));</span>
+		} else {
+<span class="fc" id="L396">			constantDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_CONST_CHANGED);</span>
+		}
+<span class="fc" id="L398">	}</span>
+
+	/** @return empty if all values are allowed */
+	private static Set&lt;String&gt; toValues(String constant, List&lt;?&gt; enumeration) {
+<span class="fc bfc" id="L402" title="All 2 branches covered.">		if (constant != null) {</span>
+<span class="fc" id="L403">			return Collections.singleton(constant);</span>
+		}
+<span class="fc bfc" id="L405" title="All 2 branches covered.">		return enumeration == null ? Collections.emptySet() : enumeration.stream().map(String::valueOf).collect(Collectors.toSet());</span>
 	}
 
 	private static void checkEnum(ObjectDiff schemaDiff, Usage usage) {
-<span class="fc" id="L140">		ListDiff enumDiff = schemaDiff.getListDiffs().get(&quot;enumeration&quot;);</span>
-<span class="fc bfc" id="L141" title="All 2 branches covered.">		if (enumDiff != null) {</span>
-<span class="fc bfc" id="L142" title="All 2 branches covered.">			for (ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry : enumDiff.getListDiffsEntries()) {</span>
-<span class="fc bfc" id="L143" title="All 2 branches covered.">				if (listDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {</span>
-<span class="fc" id="L144">					listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ENUM_VALUE_ADDED, ApiCompatibilityChange.RESPONSE_ENUM_VALUE_ADDED));</span>
-<span class="fc bfc" id="L145" title="All 2 branches covered.">				} else if (listDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L146">					listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ENUM_VALUE_REMOVED, ApiCompatibilityChange.RESPONSE_ENUM_VALUE_REMOVED));</span>
+<span class="fc" id="L409">		ListDiff enumDiff = schemaDiff.getListDiffs().get(&quot;enumeration&quot;);</span>
+<span class="fc bfc" id="L410" title="All 4 branches covered.">		if (enumDiff != null &amp;&amp; isAddedOrRemoved(enumDiff)) {</span>
+<span class="fc bfc" id="L411" title="All 2 branches covered.">			enumDiff.addCompatibilityChange(enumDiff.getChangeStatus() == ChangeStatus.ADDED</span>
+<span class="fc" id="L412">				? select(usage, ApiCompatibilityChange.SCHEMA_ENUM_ADDED, ApiCompatibilityChange.RESPONSE_ENUM_ADDED)</span>
+<span class="fc" id="L413">				: select(usage, ApiCompatibilityChange.SCHEMA_ENUM_REMOVED, ApiCompatibilityChange.RESPONSE_ENUM_REMOVED));</span>
+<span class="fc bfc" id="L414" title="All 2 branches covered.">		} else if (enumDiff != null) {</span>
+<span class="fc bfc" id="L415" title="All 2 branches covered.">			for (ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry : enumDiff.getListDiffsEntries()) {</span>
+<span class="fc bfc" id="L416" title="All 2 branches covered.">				if (listDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L417">					listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ENUM_VALUE_ADDED, ApiCompatibilityChange.RESPONSE_ENUM_VALUE_ADDED));</span>
+<span class="fc bfc" id="L418" title="All 2 branches covered.">				} else if (listDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L419">					listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ENUM_VALUE_REMOVED, ApiCompatibilityChange.RESPONSE_ENUM_VALUE_REMOVED));</span>
 				}
-<span class="fc" id="L148">			}</span>
+<span class="fc" id="L421">			}</span>
 		}
-<span class="fc" id="L150">	}</span>
+<span class="fc" id="L423">	}</span>
 
-	private static void checkLimit(ObjectDiff schemaDiff, String name, ApiCompatibilityChange increased, ApiCompatibilityChange decreased) {
-<span class="fc" id="L153">		IntegerDiff integerDiff = schemaDiff.getIntegerDiffs().get(name);</span>
-<span class="fc bfc" id="L154" title="All 4 branches covered.">		if (integerDiff != null &amp;&amp; integerDiff.getChangeStatus() == ChangeStatus.CHANGED) {</span>
-<span class="fc bfc" id="L155" title="All 2 branches covered.">			integerDiff.addCompatibilityChange(integerDiff.getNewValue().compareTo(integerDiff.getOldValue()) &gt; 0 ? increased : decreased);</span>
+	/**
+	 * A limit that does not exist in one of the versions is treated like an infinite one.
+	 *
+	 * @param lowerLimit true for a minimum, false for a maximum
+	 */
+	private static void checkLimit(ObjectDiff schemaDiff, String name, boolean lowerLimit, ApiCompatibilityChange increased, ApiCompatibilityChange decreased) {
+<span class="fc" id="L431">		IntegerDiff integerDiff = schemaDiff.getIntegerDiffs().get(name);</span>
+<span class="fc bfc" id="L432" title="All 2 branches covered.">		if (integerDiff != null) {</span>
+			// lengths and numbers of elements are never negative
+<span class="fc bfc" id="L434" title="All 2 branches covered.">			Integer unlimited = lowerLimit ? 0 : null;</span>
+<span class="fc bfc" id="L435" title="All 2 branches covered.">			Integer oldValue = integerDiff.getOldValue() == null ? unlimited : integerDiff.getOldValue();</span>
+<span class="fc bfc" id="L436" title="All 2 branches covered.">			Integer newValue = integerDiff.getNewValue() == null ? unlimited : integerDiff.getNewValue();</span>
+<span class="fc" id="L437">			checkLimit(integerDiff, oldValue, newValue, lowerLimit, increased, decreased);</span>
 		}
-<span class="fc" id="L157">		NumberDiff numberDiff = schemaDiff.getNumberDiffs().get(name);</span>
-<span class="fc bfc" id="L158" title="All 4 branches covered.">		if (numberDiff != null &amp;&amp; numberDiff.getChangeStatus() == ChangeStatus.CHANGED) {</span>
-<span class="fc bfc" id="L159" title="All 2 branches covered.">			numberDiff.addCompatibilityChange(numberDiff.getNewValue().compareTo(numberDiff.getOldValue()) &gt; 0 ? increased : decreased);</span>
+<span class="fc" id="L439">	}</span>
+
+	/** Like {@link #checkLimit} for a limit that can be exclusive. */
+	private static void checkRange(ObjectDiff schemaDiff, String name, String exclusiveName, boolean lowerLimit,
+								   ApiCompatibilityChange increased, ApiCompatibilityChange decreased) {
+<span class="fc" id="L444">		NumberDiff numberDiff = schemaDiff.getNumberDiffs().get(name);</span>
+<span class="fc" id="L445">		StringDiff exclusiveDiff = schemaDiff.getStringDiffs().get(exclusiveName);</span>
+<span class="pc bpc" id="L446" title="1 of 4 branches missed.">		if (numberDiff == null || exclusiveDiff == null) {</span>
+<span class="fc" id="L447">			return;</span>
 		}
-<span class="fc" id="L161">	}</span>
+<span class="fc" id="L449">		Limit oldLimit = Limit.of(numberDiff.getOldValue(), exclusiveDiff.getOldValue(), lowerLimit);</span>
+<span class="fc" id="L450">		Limit newLimit = Limit.of(numberDiff.getNewValue(), exclusiveDiff.getNewValue(), lowerLimit);</span>
+<span class="fc bfc" id="L451" title="All 2 branches covered.">		checkLimit(numberDiff.getChangeStatus() == ChangeStatus.UNCHANGED ? exclusiveDiff : numberDiff,</span>
+			oldLimit, newLimit, lowerLimit, increased, decreased);
+<span class="fc" id="L453">	}</span>
+
+	/** An exclusive minimum is greater than the same inclusive one, an exclusive maximum is less. */
+	private static class Limit implements Comparable&lt;Limit&gt; {
+		private final BigDecimal value;
+		private final int offset;
+
+<span class="fc" id="L460">		private Limit(BigDecimal value, int offset) {</span>
+<span class="fc" id="L461">			this.value = value;</span>
+<span class="fc" id="L462">			this.offset = offset;</span>
+<span class="fc" id="L463">		}</span>
+
+		/**
+		 * @param exclusive a number or, until OpenAPI 3.0, a boolean that refers to the inclusive limit
+		 * @return the more restrictive limit or null if there is none
+		 */
+		static Limit of(BigDecimal inclusive, String exclusive, boolean lowerLimit) {
+<span class="fc bfc" id="L470" title="All 2 branches covered.">			int exclusiveOffset = lowerLimit ? 1 : -1;</span>
+<span class="fc bfc" id="L471" title="All 4 branches covered.">			Limit limit = inclusive == null ? null : new Limit(inclusive, &quot;true&quot;.equals(exclusive) ? exclusiveOffset : 0);</span>
+<span class="pc bpc" id="L472" title="1 of 6 branches missed.">			if (exclusive == null || &quot;true&quot;.equals(exclusive) || &quot;false&quot;.equals(exclusive)) {</span>
+<span class="fc" id="L473">				return limit;</span>
+			}
+<span class="fc" id="L475">			Limit exclusiveLimit = new Limit(new BigDecimal(exclusive), exclusiveOffset);</span>
+<span class="pc bpc" id="L476" title="1 of 4 branches missed.">			return limit == null || exclusiveLimit.compareTo(limit) * exclusiveOffset &gt; 0 ? exclusiveLimit : limit;</span>
+		}
+
+		@Override
+		public int compareTo(Limit other) {
+<span class="fc" id="L481">			int result = value.compareTo(other.value);</span>
+<span class="fc bfc" id="L482" title="All 2 branches covered.">			return result != 0 ? result : Integer.compare(offset, other.offset);</span>
+		}
+	}
+
+	private static void checkUniqueItems(ObjectDiff schemaDiff, Usage usage) {
+<span class="fc" id="L487">		checkFlag(schemaDiff, &quot;uniqueItems&quot;,</span>
+<span class="fc" id="L488">			select(usage, ApiCompatibilityChange.SCHEMA_UNIQUE_ITEMS_ADDED, ApiCompatibilityChange.RESPONSE_UNIQUE_ITEMS_ADDED),</span>
+<span class="fc" id="L489">			select(usage, ApiCompatibilityChange.SCHEMA_UNIQUE_ITEMS_REMOVED, ApiCompatibilityChange.RESPONSE_UNIQUE_ITEMS_REMOVED));</span>
+<span class="fc" id="L490">	}</span>
+
+	static void checkFlag(ObjectDiff diff, String name, ApiCompatibilityChange becameTrue, ApiCompatibilityChange becameFalse) {
+<span class="fc" id="L493">		BooleanDiff booleanDiff = diff.getBooleanDiffs().get(name);</span>
+<span class="fc bfc" id="L494" title="All 4 branches covered.">		if (booleanDiff != null &amp;&amp; booleanDiff.getChangeStatus() == ChangeStatus.CHANGED) {</span>
+<span class="fc bfc" id="L495" title="All 2 branches covered.">			booleanDiff.addCompatibilityChange(booleanDiff.isNewValue() ? becameTrue : becameFalse);</span>
+		}
+<span class="fc" id="L497">	}</span>
+
+	private static void checkMultipleOf(ObjectDiff schemaDiff, Usage usage) {
+<span class="fc" id="L500">		NumberDiff multipleOfDiff = schemaDiff.getNumberDiffs().get(&quot;multipleOf&quot;);</span>
+<span class="fc bfc" id="L501" title="All 4 branches covered.">		if (multipleOfDiff == null || multipleOfDiff.getChangeStatus() == ChangeStatus.UNCHANGED) {</span>
+<span class="fc" id="L502">			return;</span>
+		}
+<span class="fc" id="L504">		BigDecimal oldValue = multipleOfDiff.getOldValue();</span>
+<span class="fc" id="L505">		BigDecimal newValue = multipleOfDiff.getNewValue();</span>
+<span class="fc bfc" id="L506" title="All 6 branches covered.">		if (newValue == null || oldValue != null &amp;&amp; isMultiple(oldValue, newValue)) {</span>
+<span class="fc" id="L507">			multipleOfDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_MULTIPLE_OF_EXTENDED, ApiCompatibilityChange.RESPONSE_MULTIPLE_OF_EXTENDED));</span>
+<span class="fc bfc" id="L508" title="All 4 branches covered.">		} else if (oldValue == null || isMultiple(newValue, oldValue)) {</span>
+<span class="fc" id="L509">			multipleOfDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_MULTIPLE_OF_RESTRICTED, ApiCompatibilityChange.RESPONSE_MULTIPLE_OF_RESTRICTED));</span>
+		} else {
+<span class="fc" id="L511">			multipleOfDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_MULTIPLE_OF_CHANGED);</span>
+		}
+<span class="fc" id="L513">	}</span>
+
+	private static boolean isMultiple(BigDecimal value, BigDecimal divisor) {
+<span class="pc bpc" id="L516" title="1 of 4 branches missed.">		return divisor.signum() != 0 &amp;&amp; value.remainder(divisor).signum() == 0;</span>
+	}
+
+	/** Additional properties of any type are allowed if the attribute is missing. */
+	private static void checkAdditionalProperties(ObjectDiff schemaDiff, Usage usage, Scope scope) {
+<span class="fc" id="L521">		ObjectDiff diff = schemaDiff.getObjectDiffs().get(&quot;additionalProperties&quot;);</span>
+<span class="fc bfc" id="L522" title="All 2 branches covered.">		if (diff == null) {</span>
+<span class="fc" id="L523">			return;</span>
+		}
+<span class="fc" id="L525">		boolean oldForbidden = &quot;false&quot;.equals(BooleanSchema.of(diff.getOldValue()));</span>
+<span class="fc" id="L526">		boolean newForbidden = &quot;false&quot;.equals(BooleanSchema.of(diff.getNewValue()));</span>
+<span class="fc" id="L527">		boolean oldUnrestricted = isUnrestricted(diff.getOldValue());</span>
+<span class="fc" id="L528">		boolean newUnrestricted = isUnrestricted(diff.getNewValue());</span>
+<span class="pc bpc" id="L529" title="1 of 8 branches missed.">		if (oldForbidden &amp;&amp; newForbidden || oldUnrestricted &amp;&amp; newUnrestricted) {</span>
+<span class="fc" id="L530">			return;</span>
+		}
+<span class="fc bfc" id="L532" title="All 2 branches covered.">		if (oldForbidden) {</span>
+<span class="fc" id="L533">			diff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ADDITIONAL_PROPERTIES_EXTENDED, ApiCompatibilityChange.RESPONSE_ADDITIONAL_PROPERTIES_ALLOWED));</span>
+<span class="fc bfc" id="L534" title="All 2 branches covered.">		} else if (newUnrestricted) {</span>
+<span class="fc" id="L535">			diff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ADDITIONAL_PROPERTIES_EXTENDED, ApiCompatibilityChange.RESPONSE_ADDITIONAL_PROPERTIES_EXTENDED));</span>
+<span class="fc bfc" id="L536" title="All 4 branches covered.">		} else if (newForbidden || oldUnrestricted) {</span>
+<span class="fc" id="L537">			diff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ADDITIONAL_PROPERTIES_RESTRICTED, ApiCompatibilityChange.RESPONSE_ADDITIONAL_PROPERTIES_RESTRICTED));</span>
+		} else {
+<span class="fc" id="L539">			check(diff, usage, scope.of(diff));</span>
+		}
+<span class="fc" id="L541">	}</span>
+
+	private static boolean isUnrestricted(Model schema) {
+<span class="fc bfc" id="L544" title="All 4 branches covered.">		return schema == null || &quot;true&quot;.equals(BooleanSchema.of(schema))</span>
+			// the texts contain all attributes
+<span class="fc bfc" id="L546" title="All 2 branches covered.">			|| schema.toString().equals(new Schema().toString())</span>
+<span class="pc bpc" id="L547" title="1 of 2 branches missed.">			|| schema.toString().equals(new jopenapicmp.model.asyncapi.Schema().toString());</span>
+	}
+
+	private static void checkDiscriminator(ObjectDiff schemaDiff) {
+<span class="fc" id="L551">		ObjectDiff discriminatorDiff = schemaDiff.getObjectDiffs().get(&quot;discriminator&quot;);</span>
+<span class="fc bfc" id="L552" title="All 2 branches covered.">		if (discriminatorDiff == null) {</span>
+<span class="fc" id="L553">			return;</span>
+		}
+<span class="pc bpc" id="L555" title="1 of 2 branches missed.">		if (discriminatorDiff.getChangeStatus() != ChangeStatus.UNCHANGED) {</span>
+<span class="nc" id="L556">			discriminatorDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_DISCRIMINATOR_CHANGED);</span>
+<span class="nc" id="L557">			return;</span>
+		}
+<span class="fc" id="L559">		StringDiff propertyDiff = discriminatorDiff.getStringDiffs().get(&quot;propertyName&quot;);</span>
+<span class="fc bfc" id="L560" title="All 4 branches covered.">		if (propertyDiff != null &amp;&amp; propertyDiff.getChangeStatus() != ChangeStatus.UNCHANGED) {</span>
+<span class="fc" id="L561">			propertyDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_DISCRIMINATOR_CHANGED);</span>
+		}
+<span class="fc" id="L563">	}</span>
+
+	private static &lt;T extends Comparable&lt;T&gt;&gt; void checkLimit(HasCompatibilityChanges diff, T oldValue, T newValue, boolean lowerLimit,
+															 ApiCompatibilityChange increased, ApiCompatibilityChange decreased) {
+<span class="fc bfc" id="L567" title="All 4 branches covered.">		if (oldValue == null &amp;&amp; newValue == null) {</span>
+<span class="fc" id="L568">			return;</span>
+		}
+<span class="fc bfc" id="L570" title="All 2 branches covered.">		if (oldValue == null) {</span>
+<span class="fc bfc" id="L571" title="All 2 branches covered.">			diff.addCompatibilityChange(lowerLimit ? increased : decreased);</span>
+<span class="fc bfc" id="L572" title="All 2 branches covered.">		} else if (newValue == null) {</span>
+<span class="fc bfc" id="L573" title="All 2 branches covered.">			diff.addCompatibilityChange(lowerLimit ? decreased : increased);</span>
+<span class="fc bfc" id="L574" title="All 2 branches covered.">		} else if (newValue.compareTo(oldValue) != 0) {</span>
+<span class="fc bfc" id="L575" title="All 2 branches covered.">			diff.addCompatibilityChange(newValue.compareTo(oldValue) &gt; 0 ? increased : decreased);</span>
+		}
+<span class="fc" id="L577">	}</span>
+
+	private static void checkPattern(ObjectDiff schemaDiff, Usage usage) {
+<span class="fc" id="L580">		StringDiff patternDiff = schemaDiff.getStringDiffs().get(&quot;pattern&quot;);</span>
+<span class="fc bfc" id="L581" title="All 2 branches covered.">		if (patternDiff == null) {</span>
+<span class="fc" id="L582">			return;</span>
+		}
+<span class="fc bfc" id="L584" title="All 4 branches covered.">		switch (patternDiff.getChangeStatus()) {</span>
+			case ADDED:
+<span class="fc" id="L586">				patternDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PATTERN_ADDED, ApiCompatibilityChange.RESPONSE_PATTERN_ADDED));</span>
+<span class="fc" id="L587">				break;</span>
+			case REMOVED:
+<span class="fc" id="L589">				patternDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_PATTERN_REMOVED, ApiCompatibilityChange.RESPONSE_PATTERN_REMOVED));</span>
+<span class="fc" id="L590">				break;</span>
+			case CHANGED:
+<span class="fc" id="L592">				patternDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_PATTERN_CHANGED);</span>
+<span class="fc" id="L593">				break;</span>
+			default:
+				break;
+		}
+<span class="fc" id="L597">	}</span>
+
+	private static void checkFormat(ObjectDiff schemaDiff, Usage usage) {
+<span class="fc" id="L600">		StringDiff formatDiff = schemaDiff.getStringDiffs().get(&quot;format&quot;);</span>
+<span class="fc bfc" id="L601" title="All 4 branches covered.">		if (formatDiff == null || formatDiff.getChangeStatus() == ChangeStatus.UNCHANGED) {</span>
+<span class="fc" id="L602">			return;</span>
+		}
+<span class="fc" id="L604">		String oldFormat = formatDiff.getOldValue();</span>
+<span class="fc" id="L605">		String newFormat = formatDiff.getNewValue();</span>
+<span class="fc bfc" id="L606" title="All 6 branches covered.">		if (newFormat == null || oldFormat != null &amp;&amp; newFormat.equals(WIDER_FORMATS.get(oldFormat))) {</span>
+<span class="fc" id="L607">			formatDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_FORMAT_EXTENDED, ApiCompatibilityChange.RESPONSE_FORMAT_EXTENDED));</span>
+<span class="fc bfc" id="L608" title="All 4 branches covered.">		} else if (oldFormat == null || oldFormat.equals(WIDER_FORMATS.get(newFormat))) {</span>
+<span class="fc" id="L609">			formatDiff.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_FORMAT_RESTRICTED, ApiCompatibilityChange.RESPONSE_FORMAT_RESTRICTED));</span>
+		} else {
+<span class="fc" id="L611">			formatDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_FORMAT_CHANGED);</span>
+		}
+<span class="fc" id="L613">	}</span>
+
+	/** @param name oneOf or anyOf */
+	private static void checkAlternatives(ObjectDiff schemaDiff, String name, Usage usage, Scope scope) {
+<span class="fc" id="L617">		ListDiff listDiff = schemaDiff.getListDiffs().get(name);</span>
+<span class="fc bfc" id="L618" title="All 2 branches covered.">		if (listDiff == null) {</span>
+<span class="fc" id="L619">			return;</span>
+		}
+<span class="fc bfc" id="L621" title="All 2 branches covered.">		if (isAddedOrRemoved(listDiff)) {</span>
+<span class="fc" id="L622">			listDiff.addCompatibilityChange(ApiCompatibilityChange.SCHEMA_ALTERNATIVES_CHANGED);</span>
+<span class="fc" id="L623">			return;</span>
+		}
+<span class="fc bfc" id="L625" title="All 2 branches covered.">		for (ListDiff.ListDiffEntry&lt;?&gt; listDiffEntry : listDiff.getListDiffsEntries()) {</span>
+<span class="fc bfc" id="L626" title="All 2 branches covered.">			if (listDiffEntry.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L627">				listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ALTERNATIVE_ADDED, ApiCompatibilityChange.RESPONSE_ALTERNATIVE_ADDED));</span>
+<span class="fc bfc" id="L628" title="All 2 branches covered.">			} else if (listDiffEntry.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L629">				listDiffEntry.addCompatibilityChange(select(usage, ApiCompatibilityChange.SCHEMA_ALTERNATIVE_REMOVED, ApiCompatibilityChange.RESPONSE_ALTERNATIVE_REMOVED));</span>
+<span class="pc bpc" id="L630" title="1 of 2 branches missed.">			} else if (listDiffEntry.getObjectDiff() != null) {</span>
+<span class="fc" id="L631">				check(listDiffEntry.getObjectDiff(), usage, scope.of(listDiffEntry.getObjectDiff()));</span>
+			}
+<span class="fc" id="L633">		}</span>
+<span class="fc" id="L634">	}</span>
+
+	private static boolean isAddedOrRemoved(ListDiff listDiff) {
+<span class="fc bfc" id="L637" title="All 4 branches covered.">		return listDiff.getChangeStatus() == ChangeStatus.ADDED || listDiff.getChangeStatus() == ChangeStatus.REMOVED;</span>
+	}
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

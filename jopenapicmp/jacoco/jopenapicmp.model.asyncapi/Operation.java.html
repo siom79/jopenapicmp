@@ -11,27 +11,27 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Getter
-<span class="pc" id="L14">@Setter</span>
-<span class="nc" id="L15">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L16">public class Operation implements Reference, Model {</span>
     @Version(until = Version.Versions.V2_6_0)
-<span class="fc" id="L18">    private String operationId;</span>
-<span class="fc" id="L19">    private String action;</span>
-<span class="fc" id="L20">    private ReferenceObject channel;</span>
-<span class="fc" id="L21">    private String title;</span>
-<span class="fc" id="L22">    private String summary;</span>
-<span class="fc" id="L23">    private String description;</span>
+    private String operationId;
+    private String action;
+    private ReferenceObject channel;
+    private String title;
+    private String summary;
+    private String description;
     @Version(until = Version.Versions.V2_6_0)
-<span class="nc" id="L25">    private SecurityRequirement security;</span>
+    private SecurityRequirement security;
 <span class="fc" id="L26">    private List&lt;Tag&gt; tags = new ArrayList&lt;&gt;();</span>
-<span class="nc" id="L27">    private ExternalDocumentation externalDocs;</span>
-<span class="fc" id="L28">    private OperationBinding bindings;</span>
+    private ExternalDocumentation externalDocs;
+    private OperationBinding bindings;
 <span class="fc" id="L29">    private List&lt;OperationTrait&gt; traits = new ArrayList&lt;&gt;();</span>
-<span class="pc" id="L30">    private List&lt;ReferenceObject&gt; messages = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L30">    private List&lt;ReferenceObject&gt; messages = new ArrayList&lt;&gt;();</span>
     @Version(until = Version.Versions.V2_6_0)
-<span class="fc" id="L32">    private Message message;</span>
-<span class="nc" id="L33">    private OperationReply reply;</span>
+    private Message message;
+    private OperationReply reply;
     @JsonProperty(&quot;$ref&quot;)
-<span class="nc" id="L35">    private String ref;</span>
+    private String ref;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

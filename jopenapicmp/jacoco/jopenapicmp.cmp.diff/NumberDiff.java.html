@@ -13,13 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Getter
-<span class="pc" id="L16">@Setter</span>
-<span class="nc" id="L17">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L18">public class NumberDiff implements DiffModel, HasCompatibilityChanges {</span>
-<span class="nc" id="L19">	private Model oldModel;</span>
-<span class="nc" id="L20">	private Model newModel;</span>
-<span class="fc" id="L21">	private BigDecimal oldValue;</span>
-<span class="fc" id="L22">	private BigDecimal newValue;</span>
+	private Model oldModel;
+	private Model newModel;
+	private BigDecimal oldValue;
+	private BigDecimal newValue;
 <span class="fc" id="L23">	private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
 <span class="fc" id="L24">	private List&lt;ApiCompatibilityChange&gt; apiCompatibilityChanges = new ArrayList&lt;&gt;();</span>
 
@@ -29,12 +29,12 @@ import java.util.List;
 <span class="fc" id="L29">		numberDiff.setNewModel(newModel);</span>
 <span class="fc" id="L30">		numberDiff.setOldValue(oldValue);</span>
 <span class="fc" id="L31">		numberDiff.setNewValue(newValue);</span>
-<span class="pc bpc" id="L32" title="1 of 4 branches missed.">		if (oldValue == null &amp;&amp; newValue == null) {</span>
+<span class="fc bfc" id="L32" title="All 4 branches covered.">		if (oldValue == null &amp;&amp; newValue == null) {</span>
 <span class="fc" id="L33">			numberDiff.setChangeStatus(ChangeStatus.UNCHANGED);</span>
-<span class="pc bpc" id="L34" title="1 of 2 branches missed.">		} else if (oldValue == null) {</span>
-<span class="nc" id="L35">			numberDiff.setChangeStatus(ChangeStatus.ADDED);</span>
-<span class="pc bpc" id="L36" title="1 of 2 branches missed.">		} else if (newValue == null) {</span>
-<span class="nc" id="L37">			numberDiff.setChangeStatus(ChangeStatus.REMOVED);</span>
+<span class="fc bfc" id="L34" title="All 2 branches covered.">		} else if (oldValue == null) {</span>
+<span class="fc" id="L35">			numberDiff.setChangeStatus(ChangeStatus.ADDED);</span>
+<span class="fc bfc" id="L36" title="All 2 branches covered.">		} else if (newValue == null) {</span>
+<span class="fc" id="L37">			numberDiff.setChangeStatus(ChangeStatus.REMOVED);</span>
 		} else {
 <span class="fc bfc" id="L39" title="All 2 branches covered.">			if (oldValue.compareTo(newValue) == 0) {</span>
 <span class="fc" id="L40">				numberDiff.setChangeStatus(ChangeStatus.UNCHANGED);</span>

@@ -5,130 +5,224 @@ import jopenapicmp.cmp.ApiCompatibilityChange;
 import jopenapicmp.cmp.ChangeStatus;
 import jopenapicmp.cmp.compat.HasCompatibilityChanges;
 import jopenapicmp.model.Model;
+import jopenapicmp.model.Reference;
+import jopenapicmp.model.openapi.OpenApi;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Getter
-<span class="pc" id="L20">@Setter</span>
-<span class="fc" id="L21">@ToString</span>
+@Setter
+@ToString
 public class ObjectDiff implements DiffModel, HasCompatibilityChanges {
-<span class="fc" id="L23">    private Class&lt;? extends Model&gt; type;</span>
-<span class="fc" id="L24">    private Model oldValue;</span>
-<span class="fc" id="L25">    private Model newValue;</span>
-<span class="fc" id="L26">    private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
+    /** the elements of these lists are alternatives, hence different references must not be compared with each other */
+<span class="fc" id="L29">    private static final Set&lt;String&gt; ALTERNATIVES = Set.of(&quot;oneOf&quot;, &quot;anyOf&quot;);</span>
 
-<span class="fc" id="L28">    private Map&lt;String, StringDiff&gt; stringDiffs = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L29">    private Map&lt;String, ObjectDiff&gt; objectDiffs = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L30">    private Map&lt;String, MapDiff&gt; mapDiffs = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L31">    private Map&lt;String, ListDiff&gt; listDiffs = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L32">	private Map&lt;String, IntegerDiff&gt; integerDiffs = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L33">	private Map&lt;String, NumberDiff&gt; numberDiffs = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L34">	private Map&lt;String, BooleanDiff&gt; booleanDiffs = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L35">	private List&lt;ApiCompatibilityChange&gt; apiCompatibilityChanges = new ArrayList&lt;&gt;();</span>
+    /** attributes of a schema whose content is not considered by the compatibility check */
+<span class="fc" id="L32">    private static final Set&lt;String&gt; UNRATED = Set.of(&quot;not&quot;, &quot;patternProperties&quot;);</span>
 
-<span class="fc" id="L37">    public ObjectDiff(Class&lt;? extends Model&gt; type) {</span>
-<span class="fc" id="L38">        this.type = type;</span>
-<span class="fc" id="L39">    }</span>
+    private Class&lt;? extends Model&gt; type;
+    private Model oldValue;
+    private Model newValue;
+<span class="fc" id="L37">    private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
+
+<span class="fc" id="L39">    private Map&lt;String, StringDiff&gt; stringDiffs = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L40">    private Map&lt;String, ObjectDiff&gt; objectDiffs = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L41">    private Map&lt;String, MapDiff&gt; mapDiffs = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L42">    private Map&lt;String, ListDiff&gt; listDiffs = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L43">	private Map&lt;String, IntegerDiff&gt; integerDiffs = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L44">	private Map&lt;String, NumberDiff&gt; numberDiffs = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L45">	private Map&lt;String, BooleanDiff&gt; booleanDiffs = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L46">	private List&lt;ApiCompatibilityChange&gt; apiCompatibilityChanges = new ArrayList&lt;&gt;();</span>
+
+<span class="fc" id="L48">    public ObjectDiff(Class&lt;? extends Model&gt; type) {</span>
+<span class="fc" id="L49">        this.type = type;</span>
+<span class="fc" id="L50">    }</span>
 
     public static ObjectDiff compare(Class&lt;? extends Model&gt; objType, Object oldObj, Object newObj) {
+<span class="fc" id="L53">        return compare(objType, oldObj, newObj, new ComparisonContext());</span>
+    }
+
+    static ObjectDiff compare(Class&lt;? extends Model&gt; objType, Object oldObj, Object newObj, ComparisonContext context) {
         try {
-<span class="fc" id="L43">            ObjectDiff objectDiff = new ObjectDiff(objType);</span>
-<span class="fc" id="L44">            objectDiff.setOldValue((Model) oldObj);</span>
-<span class="fc" id="L45">            objectDiff.setNewValue((Model) newObj);</span>
-<span class="pc bpc" id="L46" title="1 of 4 branches missed.">            if (oldObj == null &amp;&amp; newObj == null) {</span>
-<span class="nc" id="L47">                objectDiff.setChangeStatus(ChangeStatus.UNCHANGED);</span>
-<span class="fc bfc" id="L48" title="All 2 branches covered.">            } else if (oldObj == null) {</span>
-<span class="fc" id="L49">                objectDiff.setChangeStatus(ChangeStatus.ADDED);</span>
-<span class="fc bfc" id="L50" title="All 2 branches covered.">            } else if (newObj == null) {</span>
-<span class="fc" id="L51">                objectDiff.setChangeStatus(ChangeStatus.REMOVED);</span>
+<span class="fc" id="L58">            ObjectDiff objectDiff = new ObjectDiff(objType);</span>
+<span class="fc" id="L59">            objectDiff.setOldValue((Model) oldObj);</span>
+<span class="fc" id="L60">            objectDiff.setNewValue((Model) newObj);</span>
+<span class="pc bpc" id="L61" title="1 of 4 branches missed.">            if (oldObj == null &amp;&amp; newObj == null) {</span>
+<span class="nc" id="L62">                objectDiff.setChangeStatus(ChangeStatus.UNCHANGED);</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">            } else if (oldObj == null) {</span>
+<span class="fc" id="L64">                objectDiff.setChangeStatus(ChangeStatus.ADDED);</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">            } else if (newObj == null) {</span>
+<span class="fc" id="L66">                objectDiff.setChangeStatus(ChangeStatus.REMOVED);</span>
             } else {
-<span class="fc" id="L53">                Field[] declaredFields = objType.getDeclaredFields();</span>
-<span class="fc bfc" id="L54" title="All 2 branches covered.">                for (Field field : declaredFields) {</span>
-<span class="fc" id="L55">                    field.setAccessible(true);</span>
-<span class="fc" id="L56">                    Class&lt;?&gt; fieldType = field.getType();</span>
-<span class="fc" id="L57">                    String fieldName = field.getName();</span>
-<span class="fc bfc" id="L58" title="All 2 branches covered.">                    if (String.class.isAssignableFrom(fieldType)) {</span>
-<span class="fc" id="L59">                        compareString((Model) oldObj, (Model) newObj, objectDiff, field, fieldName);</span>
-<span class="fc bfc" id="L60" title="All 2 branches covered.">                    } else if (Model.class.isAssignableFrom(fieldType)) {</span>
-<span class="fc" id="L61">                        compareModel(oldObj, newObj, objectDiff, field, fieldType, fieldName);</span>
-<span class="fc bfc" id="L62" title="All 2 branches covered.">                    } else if (Map.class.isAssignableFrom(fieldType)) {</span>
-<span class="fc" id="L63">                        compareMaps(oldObj, newObj, objectDiff, field, fieldName);</span>
-<span class="fc bfc" id="L64" title="All 2 branches covered.">                    } else if (List.class.isAssignableFrom(fieldType)) {</span>
-<span class="fc" id="L65">                        compareLists(oldObj, newObj, objectDiff, field, fieldName);</span>
-<span class="fc bfc" id="L66" title="All 2 branches covered.">                    } else if (Integer.class.isAssignableFrom(fieldType)) {</span>
-<span class="fc" id="L67">						compareInteger((Model) oldObj, (Model) newObj, objectDiff, field, fieldName);</span>
-<span class="fc bfc" id="L68" title="All 2 branches covered.">					} else if (fieldType == BigDecimal.class) {</span>
-<span class="fc" id="L69">						objectDiff.numberDiffs.put(fieldName, NumberDiff.compare((Model) oldObj, (Model) newObj, (BigDecimal) field.get(oldObj), (BigDecimal) field.get(newObj)));</span>
-<span class="fc bfc" id="L70" title="All 2 branches covered.">					} else if (fieldType == boolean.class) {</span>
-<span class="fc" id="L71">						objectDiff.booleanDiffs.put(fieldName, BooleanDiff.compare(field.getBoolean(oldObj), field.getBoolean(newObj)));</span>
-					}
+<span class="fc" id="L68">                compareContent(objType, oldObj, newObj, objectDiff, context);</span>
+<span class="fc bfc" id="L69" title="All 4 branches covered.">                if (context.isWithinReference() &amp;&amp; !objectDiff.hasChanges(true)) {</span>
+<span class="fc" id="L70">                    objectDiff.removeUnchangedAttributes();</span>
                 }
             }
-<span class="fc" id="L75">            return objectDiff;</span>
-<span class="nc" id="L76">        } catch (IllegalAccessException e) {</span>
-<span class="nc" id="L77">            throw new JAsyncApiCmpUserException(&quot;Failed to access field: &quot; + e.getMessage(), e);</span>
+<span class="fc" id="L73">            return objectDiff;</span>
+<span class="nc" id="L74">        } catch (IllegalAccessException e) {</span>
+<span class="nc" id="L75">            throw new JAsyncApiCmpUserException(&quot;Failed to access field: &quot; + e.getMessage(), e);</span>
         }
     }
 
-    private static void compareLists(Object oldObj, Object newObj, ObjectDiff objectDiff, Field field, String fieldName) throws IllegalAccessException {
-<span class="fc" id="L82">        ListDiff listDiff = ListDiff.compare((List) field.get(oldObj), (List) field.get(newObj));</span>
-<span class="fc" id="L83">        objectDiff.listDiffs.put(fieldName, listDiff);</span>
-<span class="fc" id="L84">    }</span>
+	private static void compareContent(Class&lt;? extends Model&gt; objType, Object oldObj, Object newObj, ObjectDiff objectDiff, ComparisonContext context) throws IllegalAccessException {
+<span class="fc" id="L80">		Object oldContent = Reference.contentOf(oldObj);</span>
+<span class="fc" id="L81">		Object newContent = Reference.contentOf(newObj);</span>
+<span class="fc bfc" id="L82" title="All 4 branches covered.">		if (oldContent == oldObj &amp;&amp; newContent == newObj) {</span>
+<span class="fc" id="L83">			compareFields(objType, oldObj, newObj, objectDiff, context);</span>
+<span class="fc" id="L84">			return;</span>
+		}
+<span class="fc" id="L86">		String oldRef = ((Reference) oldObj).getRef();</span>
+<span class="fc" id="L87">		String newRef = ((Reference) newObj).getRef();</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">		if (context.enter(oldRef, newRef)) {</span>
+<span class="fc" id="L89">			compareFields(objType, oldContent, newContent, objectDiff, context);</span>
+<span class="fc" id="L90">			context.leave(() -&gt; objectDiff.hasChanges(false));</span>
+		}
+		// the content may be a reference itself
+<span class="fc" id="L93">		objectDiff.stringDiffs.put(&quot;ref&quot;, StringDiff.compare((Model) oldObj, (Model) newObj, oldRef, newRef));</span>
+<span class="fc" id="L94">	}</span>
 
-    private static void compareMaps(Object oldObj, Object newObj, ObjectDiff objectDiff, Field field, String fieldName) throws IllegalAccessException {
-<span class="fc" id="L87">        MapDiff mapDiff = MapDiff.compare((Map&lt;String, Model&gt;) field.get(oldObj), (Map&lt;String, Model&gt;) field.get(newObj));</span>
-<span class="fc" id="L88">        objectDiff.mapDiffs.put(fieldName, mapDiff);</span>
-<span class="fc" id="L89">    }</span>
+	/** Saves memory: the attributes of a recursive schema are only of interest if they differ. */
+	private void removeUnchangedAttributes() {
+<span class="fc" id="L98">		StringDiff ref = stringDiffs.get(&quot;ref&quot;);</span>
+<span class="pc bpc" id="L99" title="1 of 2 branches missed.">		stringDiffs = ref == null ? Collections.emptyMap() : Collections.singletonMap(&quot;ref&quot;, ref);</span>
+<span class="fc" id="L100">		objectDiffs = Collections.emptyMap();</span>
+<span class="fc" id="L101">		mapDiffs = Collections.emptyMap();</span>
+<span class="fc" id="L102">		listDiffs = Collections.emptyMap();</span>
+<span class="fc" id="L103">		integerDiffs = Collections.emptyMap();</span>
+<span class="fc" id="L104">		numberDiffs = Collections.emptyMap();</span>
+<span class="fc" id="L105">		booleanDiffs = Collections.emptyMap();</span>
+<span class="fc" id="L106">	}</span>
 
-    private static void compareModel(Object oldObj, Object newObj, ObjectDiff objectDiff, Field field, Class&lt;?&gt; fieldType, String fieldName) throws IllegalAccessException {
-<span class="fc" id="L92">        Object oldFieldObj = field.get(oldObj);</span>
-<span class="fc" id="L93">        Object newFieldObj = field.get(newObj);</span>
-<span class="fc" id="L94">        ObjectDiff objectDiffField = new ObjectDiff((Class&lt;? extends Model&gt;) fieldType);</span>
-<span class="fc" id="L95">        objectDiffField.setOldValue((Model) oldFieldObj);</span>
-<span class="fc" id="L96">        objectDiffField.setNewValue((Model) newFieldObj);</span>
-<span class="fc bfc" id="L97" title="All 4 branches covered.">        if (oldFieldObj == null &amp;&amp; newFieldObj == null) {</span>
-<span class="fc" id="L98">            objectDiffField.setChangeStatus(ChangeStatus.UNCHANGED);</span>
-<span class="fc" id="L99">            objectDiff.objectDiffs.put(fieldName, objectDiffField);</span>
-<span class="fc bfc" id="L100" title="All 2 branches covered.">        } else if (oldFieldObj == null) {</span>
-<span class="fc" id="L101">            objectDiffField.setChangeStatus(ChangeStatus.ADDED);</span>
-<span class="fc" id="L102">            objectDiff.objectDiffs.put(fieldName, objectDiffField);</span>
-<span class="fc bfc" id="L103" title="All 2 branches covered.">        } else if (newFieldObj == null) {</span>
-<span class="fc" id="L104">            objectDiffField.setChangeStatus(ChangeStatus.REMOVED);</span>
-<span class="fc" id="L105">            objectDiff.objectDiffs.put(fieldName, objectDiffField);</span>
+	/** @param withRecursion false if the content of recursive schemas used by the objects should not be considered */
+	boolean hasChanges(boolean withRecursion) {
+<span class="pc bpc" id="L110" title="1 of 2 branches missed.">		return changeStatus != ChangeStatus.UNCHANGED</span>
+<span class="fc bfc" id="L111" title="All 4 branches covered.">			|| stringDiffs.values().stream().anyMatch(diff -&gt; diff.getChangeStatus() != ChangeStatus.UNCHANGED)</span>
+<span class="fc bfc" id="L112" title="All 4 branches covered.">			|| integerDiffs.values().stream().anyMatch(diff -&gt; diff.getChangeStatus() != ChangeStatus.UNCHANGED)</span>
+<span class="fc bfc" id="L113" title="All 4 branches covered.">			|| numberDiffs.values().stream().anyMatch(diff -&gt; diff.getChangeStatus() != ChangeStatus.UNCHANGED)</span>
+<span class="pc bpc" id="L114" title="2 of 4 branches missed.">			|| booleanDiffs.values().stream().anyMatch(diff -&gt; diff.getChangeStatus() != ChangeStatus.UNCHANGED)</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">			|| objectDiffs.values().stream().anyMatch(diff -&gt; diff.hasChangesAsPart(withRecursion))</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">			|| mapDiffs.values().stream().anyMatch(diff -&gt; diff.hasChanges(withRecursion))</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">			|| listDiffs.values().stream().anyMatch(diff -&gt; diff.hasChanges(withRecursion));</span>
+	}
+
+	/** Like {@link #hasChanges(boolean)} for an attribute or element of another object. */
+	boolean hasChangesAsPart(boolean withRecursion) {
+<span class="pc bpc" id="L122" title="1 of 6 branches missed.">		if (!withRecursion &amp;&amp; oldValue instanceof Reference &amp;&amp; newValue instanceof Reference) {</span>
+<span class="fc" id="L123">			String oldRef = ((Reference) oldValue).getRef();</span>
+<span class="fc" id="L124">			String newRef = ((Reference) newValue).getRef();</span>
+<span class="pc bpc" id="L125" title="1 of 4 branches missed.">			boolean recursive = ((Reference) oldValue).getTarget() != null || ((Reference) newValue).getTarget() != null;</span>
+<span class="pc bpc" id="L126" title="2 of 6 branches missed.">			if (recursive &amp;&amp; oldRef != null &amp;&amp; newRef != null) {</span>
+<span class="pc bpc" id="L127" title="1 of 2 branches missed.">				return !oldRef.equals(newRef);</span>
+			}
+		}
+<span class="fc" id="L130">		return hasChanges(withRecursion);</span>
+	}
+
+	private static void compareFields(Class&lt;? extends Model&gt; objType, Object oldObj, Object newObj, ObjectDiff objectDiff, ComparisonContext context) throws IllegalAccessException {
+<span class="fc bfc" id="L134" title="All 2 branches covered.">		for (Field field : objType.getDeclaredFields()) {</span>
+<span class="fc bfc" id="L135" title="All 2 branches covered.">			if (Modifier.isTransient(field.getModifiers())) {</span>
+<span class="fc" id="L136">				continue;</span>
+			}
+<span class="fc" id="L138">			field.setAccessible(true);</span>
+<span class="fc" id="L139">			Class&lt;?&gt; fieldType = field.getType();</span>
+<span class="fc" id="L140">			String fieldName = field.getName();</span>
+<span class="fc" id="L141">			boolean unrated = UNRATED.contains(fieldName);</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">			if (unrated) {</span>
+<span class="fc" id="L143">				context.enterUnrated();</span>
+			}
+<span class="fc bfc" id="L145" title="All 2 branches covered.">			if (String.class.isAssignableFrom(fieldType)) {</span>
+<span class="fc" id="L146">				compareString((Model) oldObj, (Model) newObj, objectDiff, field, fieldName);</span>
+<span class="fc bfc" id="L147" title="All 2 branches covered.">			} else if (Model.class.isAssignableFrom(fieldType)) {</span>
+<span class="fc" id="L148">				compareModel(oldObj, newObj, objectDiff, field, fieldType, fieldName, context);</span>
+<span class="fc bfc" id="L149" title="All 2 branches covered.">			} else if (Map.class.isAssignableFrom(fieldType)) {</span>
+<span class="fc" id="L150">				compareMaps(objType, oldObj, newObj, objectDiff, field, fieldName, context);</span>
+<span class="fc bfc" id="L151" title="All 2 branches covered.">			} else if (List.class.isAssignableFrom(fieldType)) {</span>
+<span class="fc" id="L152">				compareLists(oldObj, newObj, objectDiff, field, fieldName, context);</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">			} else if (Integer.class.isAssignableFrom(fieldType)) {</span>
+<span class="fc" id="L154">				compareInteger((Model) oldObj, (Model) newObj, objectDiff, field, fieldName);</span>
+<span class="fc bfc" id="L155" title="All 2 branches covered.">			} else if (fieldType == BigDecimal.class) {</span>
+<span class="fc" id="L156">				objectDiff.numberDiffs.put(fieldName, NumberDiff.compare((Model) oldObj, (Model) newObj, (BigDecimal) field.get(oldObj), (BigDecimal) field.get(newObj)));</span>
+<span class="fc bfc" id="L157" title="All 2 branches covered.">			} else if (fieldType == boolean.class) {</span>
+<span class="fc" id="L158">				objectDiff.booleanDiffs.put(fieldName, BooleanDiff.compare(field.getBoolean(oldObj), field.getBoolean(newObj)));</span>
+			}
+<span class="fc bfc" id="L160" title="All 2 branches covered.">			if (unrated) {</span>
+<span class="fc" id="L161">				context.leaveUnrated();</span>
+			}
+		}
+<span class="fc" id="L164">	}</span>
+
+    private static void compareLists(Object oldObj, Object newObj, ObjectDiff objectDiff, Field field, String fieldName, ComparisonContext context) throws IllegalAccessException {
+<span class="fc" id="L167">        ListDiff listDiff = ListDiff.compare((List) field.get(oldObj), (List) field.get(newObj), ALTERNATIVES.contains(fieldName), context);</span>
+<span class="fc" id="L168">        objectDiff.listDiffs.put(fieldName, listDiff);</span>
+<span class="fc" id="L169">    }</span>
+
+    private static void compareMaps(Class&lt;? extends Model&gt; objType, Object oldObj, Object newObj, ObjectDiff objectDiff, Field field, String fieldName, ComparisonContext context) throws IllegalAccessException {
+<span class="fc" id="L172">        Map&lt;String, Model&gt; oldMap = (Map&lt;String, Model&gt;) field.get(oldObj);</span>
+<span class="fc" id="L173">        Map&lt;String, Model&gt; newMap = (Map&lt;String, Model&gt;) field.get(newObj);</span>
+        MapDiff mapDiff;
+<span class="fc bfc" id="L175" title="All 4 branches covered.">        if (objType == OpenApi.class &amp;&amp; &quot;paths&quot;.equals(fieldName)) {</span>
+<span class="fc" id="L176">            mapDiff = MapDiff.comparePaths(oldMap, newMap, context);</span>
+<span class="fc bfc" id="L177" title="All 2 branches covered.">        } else if (&quot;schemas&quot;.equals(fieldName)) {</span>
+<span class="fc" id="L178">            mapDiff = MapDiff.compareSchemaComponents(oldMap, newMap, context);</span>
         } else {
-<span class="fc" id="L107">            ObjectDiff fieldDiff = ObjectDiff.compare((Class&lt;Model&gt;) fieldType, oldFieldObj, newFieldObj);</span>
-<span class="fc" id="L108">            objectDiff.objectDiffs.put(fieldName, fieldDiff);</span>
+<span class="fc" id="L180">            mapDiff = MapDiff.compare(oldMap, newMap, context);</span>
         }
-<span class="fc" id="L110">    }</span>
+<span class="fc" id="L182">        objectDiff.mapDiffs.put(fieldName, mapDiff);</span>
+<span class="fc" id="L183">    }</span>
+
+    private static void compareModel(Object oldObj, Object newObj, ObjectDiff objectDiff, Field field, Class&lt;?&gt; fieldType, String fieldName, ComparisonContext context) throws IllegalAccessException {
+<span class="fc" id="L186">        Object oldFieldObj = field.get(oldObj);</span>
+<span class="fc" id="L187">        Object newFieldObj = field.get(newObj);</span>
+<span class="fc" id="L188">        ObjectDiff objectDiffField = new ObjectDiff((Class&lt;? extends Model&gt;) fieldType);</span>
+<span class="fc" id="L189">        objectDiffField.setOldValue((Model) oldFieldObj);</span>
+<span class="fc" id="L190">        objectDiffField.setNewValue((Model) newFieldObj);</span>
+<span class="fc bfc" id="L191" title="All 4 branches covered.">        if (oldFieldObj == null &amp;&amp; newFieldObj == null) {</span>
+<span class="fc" id="L192">            objectDiffField.setChangeStatus(ChangeStatus.UNCHANGED);</span>
+<span class="fc" id="L193">            objectDiff.objectDiffs.put(fieldName, objectDiffField);</span>
+<span class="fc bfc" id="L194" title="All 2 branches covered.">        } else if (oldFieldObj == null) {</span>
+<span class="fc" id="L195">            objectDiffField.setChangeStatus(ChangeStatus.ADDED);</span>
+<span class="fc" id="L196">            objectDiff.objectDiffs.put(fieldName, objectDiffField);</span>
+<span class="fc bfc" id="L197" title="All 2 branches covered.">        } else if (newFieldObj == null) {</span>
+<span class="fc" id="L198">            objectDiffField.setChangeStatus(ChangeStatus.REMOVED);</span>
+<span class="fc" id="L199">            objectDiff.objectDiffs.put(fieldName, objectDiffField);</span>
+        } else {
+<span class="fc" id="L201">            ObjectDiff fieldDiff = ObjectDiff.compare((Class&lt;Model&gt;) fieldType, oldFieldObj, newFieldObj, context);</span>
+<span class="fc" id="L202">            objectDiff.objectDiffs.put(fieldName, fieldDiff);</span>
+        }
+<span class="fc" id="L204">    }</span>
 
     private static void compareString(Model oldObj, Model newObj, ObjectDiff objectDiff, Field field, String fieldName) throws IllegalAccessException {
-<span class="fc" id="L113">        String oldFieldValue = (String) field.get(oldObj);</span>
-<span class="fc" id="L114">        String newFieldValue = (String) field.get(newObj);</span>
-<span class="fc" id="L115">        StringDiff stringDiff = StringDiff.compare(oldObj, newObj, oldFieldValue, newFieldValue);</span>
-<span class="fc" id="L116">        objectDiff.stringDiffs.put(fieldName, stringDiff);</span>
-<span class="fc" id="L117">    }</span>
+<span class="fc" id="L207">        String oldFieldValue = (String) field.get(oldObj);</span>
+<span class="fc" id="L208">        String newFieldValue = (String) field.get(newObj);</span>
+<span class="fc" id="L209">        StringDiff stringDiff = StringDiff.compare(oldObj, newObj, oldFieldValue, newFieldValue);</span>
+<span class="fc" id="L210">        objectDiff.stringDiffs.put(fieldName, stringDiff);</span>
+<span class="fc" id="L211">    }</span>
 
 	private static void compareInteger(Model oldObj, Model newObj, ObjectDiff objectDiff, Field field, String fieldName) throws IllegalAccessException {
-<span class="fc" id="L120">		Integer oldFieldValue = (Integer) field.get(oldObj);</span>
-<span class="fc" id="L121">		Integer newFieldValue = (Integer) field.get(newObj);</span>
-<span class="fc" id="L122">		IntegerDiff integerDiff = IntegerDiff.compare(oldObj, newObj, oldFieldValue, newFieldValue);</span>
-<span class="fc" id="L123">		objectDiff.integerDiffs.put(fieldName, integerDiff);</span>
-<span class="fc" id="L124">	}</span>
+<span class="fc" id="L214">		Integer oldFieldValue = (Integer) field.get(oldObj);</span>
+<span class="fc" id="L215">		Integer newFieldValue = (Integer) field.get(newObj);</span>
+<span class="fc" id="L216">		IntegerDiff integerDiff = IntegerDiff.compare(oldObj, newObj, oldFieldValue, newFieldValue);</span>
+<span class="fc" id="L217">		objectDiff.integerDiffs.put(fieldName, integerDiff);</span>
+<span class="fc" id="L218">	}</span>
 
 	public void addCompatibilityChange(ApiCompatibilityChange apiCompatibilityChange) {
-<span class="fc" id="L127">		this.apiCompatibilityChanges.add(apiCompatibilityChange);</span>
-<span class="fc" id="L128">	}</span>
+<span class="fc" id="L221">		this.apiCompatibilityChanges.add(apiCompatibilityChange);</span>
+<span class="fc" id="L222">	}</span>
 
     public boolean isNull() {
-<span class="fc bfc" id="L131" title="All 4 branches covered.">        return oldValue == null &amp;&amp; newValue == null;</span>
+<span class="fc bfc" id="L225" title="All 4 branches covered.">        return oldValue == null &amp;&amp; newValue == null;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

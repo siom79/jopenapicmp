@@ -23,32 +23,35 @@ import java.util.List;
 <span class="fc bfc" id="L23" title="All 2 branches covered.">		if (mapDiff == null) {</span>
 <span class="fc" id="L24">			return;</span>
 		}
-<span class="fc bfc" id="L26" title="All 2 branches covered.">		for (MapDiff.MapDiffEntry pathDiff : mapDiff.getMapDiffEntries().values()) {</span>
-<span class="fc bfc" id="L27" title="All 2 branches covered.">			if (pathDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
-<span class="fc" id="L28">				pathDiff.addCompatibilityChange(ApiCompatibilityChange.PATH_ADDED);</span>
-<span class="fc bfc" id="L29" title="All 2 branches covered.">			} else if (pathDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L30">				pathDiff.addCompatibilityChange(ApiCompatibilityChange.PATH_REMOVED);</span>
+<span class="fc" id="L26">		SecurityCompatibilityCheck securityCheck = new SecurityCompatibilityCheck(objectDiff);</span>
+<span class="fc bfc" id="L27" title="All 2 branches covered.">		for (MapDiff.MapDiffEntry pathDiff : mapDiff.getMapDiffEntries().values()) {</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">			if (pathDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L29">				pathDiff.addCompatibilityChange(ApiCompatibilityChange.PATH_ADDED);</span>
+<span class="fc bfc" id="L30" title="All 2 branches covered.">			} else if (pathDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L31">				pathDiff.addCompatibilityChange(ApiCompatibilityChange.PATH_REMOVED);</span>
 			} else {
-<span class="fc" id="L32">				checkPathItem(pathDiff.getObjectDiff());</span>
+<span class="fc" id="L33">				checkPathItem(pathDiff.getObjectDiff(), securityCheck);</span>
 			}
-<span class="fc" id="L34">		}</span>
-<span class="fc" id="L35">	}</span>
+<span class="fc" id="L35">		}</span>
+<span class="fc" id="L36">		securityCheck.checkUsedSchemes();</span>
+<span class="fc" id="L37">	}</span>
 
-	private static void checkPathItem(ObjectDiff pathItemDiff) {
-<span class="fc" id="L38">		HttpOperationCompatibilityCheck.checkParameters(pathItemDiff);</span>
-<span class="fc bfc" id="L39" title="All 2 branches covered.">		for (String method : METHODS) {</span>
-<span class="fc" id="L40">			ObjectDiff operationDiff = pathItemDiff.getObjectDiffs().get(method);</span>
-<span class="pc bpc" id="L41" title="1 of 2 branches missed.">			if (operationDiff == null) {</span>
-<span class="nc" id="L42">				continue;</span>
+	private static void checkPathItem(ObjectDiff pathItemDiff, SecurityCompatibilityCheck securityCheck) {
+<span class="fc" id="L40">		HttpOperationCompatibilityCheck.checkParameters(pathItemDiff);</span>
+<span class="fc bfc" id="L41" title="All 2 branches covered.">		for (String method : METHODS) {</span>
+<span class="fc" id="L42">			ObjectDiff operationDiff = pathItemDiff.getObjectDiffs().get(method);</span>
+<span class="pc bpc" id="L43" title="1 of 4 branches missed.">			if (operationDiff == null || operationDiff.isNull()) {</span>
+<span class="fc" id="L44">				continue;</span>
 			}
-<span class="fc bfc" id="L44" title="All 2 branches covered.">			if (operationDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
-<span class="fc" id="L45">				operationDiff.addCompatibilityChange(ApiCompatibilityChange.OPERATION_ADDED);</span>
-<span class="fc bfc" id="L46" title="All 2 branches covered.">			} else if (operationDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
-<span class="fc" id="L47">				operationDiff.addCompatibilityChange(ApiCompatibilityChange.OPERATION_REMOVED);</span>
+<span class="fc bfc" id="L46" title="All 2 branches covered.">			if (operationDiff.getChangeStatus() == ChangeStatus.ADDED) {</span>
+<span class="fc" id="L47">				operationDiff.addCompatibilityChange(ApiCompatibilityChange.OPERATION_ADDED);</span>
+<span class="fc bfc" id="L48" title="All 2 branches covered.">			} else if (operationDiff.getChangeStatus() == ChangeStatus.REMOVED) {</span>
+<span class="fc" id="L49">				operationDiff.addCompatibilityChange(ApiCompatibilityChange.OPERATION_REMOVED);</span>
 			} else {
-<span class="fc" id="L49">				HttpOperationCompatibilityCheck.check(operationDiff);</span>
+<span class="fc" id="L51">				HttpOperationCompatibilityCheck.check(operationDiff);</span>
+<span class="fc" id="L52">				securityCheck.check(operationDiff);</span>
 			}
-<span class="fc" id="L51">		}</span>
-<span class="fc" id="L52">	}</span>
+<span class="fc" id="L54">		}</span>
+<span class="fc" id="L55">	}</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

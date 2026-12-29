@@ -8,18 +8,18 @@ import lombok.ToString;
 import java.util.List;
 
 @Getter
-<span class="nc" id="L11">@Setter</span>
-<span class="nc" id="L12">@ToString</span>
+@Setter
+@ToString
 <span class="nc" id="L13">public class KafkaTopicConfiguration {</span>
     @JsonProperty(&quot;cleanup.policy&quot;)
-<span class="nc" id="L15">    private List&lt;String&gt; cleanupPolicy;</span>
+    private List&lt;String&gt; cleanupPolicy;
     @JsonProperty(&quot;retention.ms&quot;)
-<span class="nc" id="L17">    private int retentionMs;</span>
+    private int retentionMs;
     @JsonProperty(&quot;retention.bytes&quot;)
-<span class="nc" id="L19">    private int retentionBytes;</span>
+    private int retentionBytes;
     @JsonProperty(&quot;delete.retention.ms&quot;)
-<span class="nc" id="L21">    private int deleteRetentionMs;</span>
+    private int deleteRetentionMs;
     @JsonProperty(&quot;max.message.bytes&quot;)
-<span class="nc" id="L23">    private int maxMessageBytes;</span>
+    private int maxMessageBytes;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

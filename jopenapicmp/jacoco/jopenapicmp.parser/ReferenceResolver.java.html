@@ -2,88 +2,103 @@
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import jopenapicmp.JAsyncApiCmpUserException;
 
 import java.util.*;
-import java.util.logging.Logger;
 
-<span class="fc" id="L10">public class ReferenceResolver {</span>
-<span class="fc" id="L11">	private static final Logger LOGGER = Logger.getLogger(ReferenceResolver.class.getName());</span>
-	public static final String PATH_SEPARATOR = &quot;/&quot;;
-<span class="fc" id="L13">    Map&lt;String, String&gt; resolvedPaths = new HashMap&lt;&gt;();</span>
+/**
+ * Replaces references by the content they refer to. References that are part of a recursion are not replaced, as the
+ * result would be infinite, see {@link #getRecursiveReferences()}.
+ */
+<span class="fc" id="L12">public class ReferenceResolver {</span>
+<span class="fc" id="L13">	private final Set&lt;JsonNode&gt; resolvedNodes = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
+<span class="fc" id="L14">	private Set&lt;String&gt; recursiveReferences = Collections.emptySet();</span>
 
-    public JsonNode resolveRefs(JsonNode jsonNode) {
-<span class="fc" id="L16">        return resolveRefsRecursive(jsonNode, jsonNode, &quot;&quot;, new ArrayList&lt;&gt;());</span>
+    public JsonNode resolveRefs(JsonNode rootNode) {
+<span class="fc" id="L17">        return resolveRefs(new Documents(rootNode));</span>
     }
 
-    private JsonNode resolveRefsRecursive(JsonNode rootNode, JsonNode jsonNode, String path, List&lt;JsonNode&gt; visited) {
-<span class="fc bfc" id="L20" title="All 4 branches covered.">		if (visited.stream().anyMatch(v -&gt; v == jsonNode)) {</span>
-<span class="fc" id="L21">			throw new JAsyncApiCmpUserException(&quot;Recursion detected: &quot; + jsonNode);</span>
-		}
-<span class="fc" id="L23">        Iterator&lt;Map.Entry&lt;String, JsonNode&gt;&gt; fields = jsonNode.fields();</span>
-<span class="fc bfc" id="L24" title="All 2 branches covered.">        while (fields.hasNext()) {</span>
-<span class="fc" id="L25">            Map.Entry&lt;String, JsonNode&gt; entry = fields.next();</span>
-<span class="fc" id="L26">            String fieldName = entry.getKey();</span>
-<span class="fc" id="L27">            JsonNode fieldValue = entry.getValue();</span>
-<span class="fc" id="L28">            String newPath = path + PATH_SEPARATOR + fieldName;</span>
-<span class="pc bpc" id="L29" title="1 of 4 branches missed.">            if (&quot;$ref&quot;.equals(fieldName) &amp;&amp; fieldValue.isTextual()) {</span>
-<span class="fc" id="L30">                String jsonPtrExpr = fieldValue.textValue();</span>
-<span class="fc" id="L31">				String jsonPath = removeHash(jsonPtrExpr);</span>
-<span class="fc" id="L32">				JsonNode resolved = rootNode.at(jsonPath);</span>
-<span class="fc" id="L33">				LOGGER.fine(&quot;Resolved &quot; + jsonPtrExpr + &quot;: &quot; + resolved);</span>
-<span class="pc bpc" id="L34" title="1 of 2 branches missed.">                if (resolved.isMissingNode()) {</span>
-<span class="nc" id="L35">                    throw new JAsyncApiCmpUserException(&quot;Unresolvable reference: &quot; + jsonPtrExpr);</span>
-                }
-<span class="fc" id="L37">                resolveRefsRecursive(rootNode, resolved, jsonPath, copyAndAdd(visited, jsonNode));</span>
-<span class="fc" id="L38">                incorporateResolved(jsonNode, resolved);</span>
-<span class="fc bfc" id="L39" title="All 2 branches covered.">            } else if (!resolvedPaths.containsKey(newPath)) {</span>
-<span class="fc" id="L40">                resolveRefsRecursive(rootNode, fieldValue, newPath, copyAndAdd(visited, jsonNode));</span>
-<span class="fc" id="L41">                resolvedPaths.put(newPath, newPath);</span>
-            }
-<span class="fc" id="L43">        }</span>
-<span class="fc bfc" id="L44" title="All 2 branches covered.">        if (jsonNode.isArray()) {</span>
-<span class="fc" id="L45">            Iterator&lt;JsonNode&gt; elements = jsonNode.elements();</span>
-<span class="fc" id="L46">            int count = 0;</span>
-<span class="fc bfc" id="L47" title="All 2 branches covered.">            while(elements.hasNext()) {</span>
-<span class="fc" id="L48">                JsonNode nextNode = elements.next();</span>
-<span class="fc" id="L49">                String newPath = path + PATH_SEPARATOR + count;</span>
-<span class="pc bpc" id="L50" title="1 of 2 branches missed.">                if (!resolvedPaths.containsKey(newPath)) {</span>
-<span class="fc" id="L51">                    resolveRefsRecursive(rootNode, nextNode, newPath, copyAndAdd(visited, jsonNode));</span>
-<span class="fc" id="L52">                    resolvedPaths.put(newPath, newPath);</span>
-                }
-<span class="fc" id="L54">                count++;</span>
-<span class="fc" id="L55">            }</span>
-        }
-<span class="fc" id="L57">        return rootNode;</span>
+    JsonNode resolveRefs(Documents documents) {
+<span class="fc" id="L21">        recursiveReferences = findRecursiveReferences(documents);</span>
+<span class="fc" id="L22">        resolveRefsRecursive(documents, documents.getRootNode());</span>
+        // the targets of recursive references are not necessarily part of the specification itself
+<span class="fc bfc" id="L24" title="All 2 branches covered.">        for (String reference : recursiveReferences) {</span>
+<span class="fc" id="L25">            resolveRefsRecursive(documents, documents.find(reference));</span>
+<span class="fc" id="L26">        }</span>
+<span class="fc" id="L27">        return documents.getRootNode();</span>
     }
 
-	private List&lt;JsonNode&gt; copyAndAdd(List&lt;JsonNode&gt; nodes, JsonNode newNode) {
-<span class="fc" id="L61">		List&lt;JsonNode&gt; copy = new ArrayList&lt;&gt;(nodes);</span>
-<span class="fc" id="L62">		copy.add(newNode);</span>
-<span class="fc" id="L63">		return copy;</span>
+	/** The references that have not been replaced because their target contains, possibly indirectly, the reference itself. */
+	public Set&lt;String&gt; getRecursiveReferences() {
+<span class="fc" id="L32">		return recursiveReferences;</span>
 	}
 
-	private static String removeHash(String jsonPtrExpr) {
-<span class="fc" id="L67">		int indexSeparator = jsonPtrExpr.indexOf('#');</span>
-<span class="pc bpc" id="L68" title="1 of 2 branches missed.">		if (indexSeparator &gt;= 0) {</span>
-<span class="pc bpc" id="L69" title="1 of 2 branches missed.">			if (jsonPtrExpr.length() &gt;= (indexSeparator + 2)) {</span>
-<span class="fc" id="L70">				jsonPtrExpr = jsonPtrExpr.substring(indexSeparator + 1);</span>
-			} else {
-<span class="nc" id="L72">				throw new JAsyncApiCmpUserException(&quot;Reference too short: &quot; + jsonPtrExpr);</span>
+    private void resolveRefsRecursive(Documents documents, JsonNode jsonNode) {
+<span class="fc bfc" id="L36" title="All 4 branches covered.">        if (!jsonNode.isContainerNode() || !resolvedNodes.add(jsonNode)) {</span>
+<span class="fc" id="L37">            return;</span>
+        }
+<span class="fc" id="L39">        String reference = Documents.referenceOf(jsonNode);</span>
+<span class="fc bfc" id="L40" title="All 4 branches covered.">        if (reference != null &amp;&amp; !recursiveReferences.contains(reference)) {</span>
+<span class="fc" id="L41">            JsonNode target = documents.find(reference);</span>
+<span class="fc" id="L42">            resolveRefsRecursive(documents, target);</span>
+<span class="fc" id="L43">            incorporateResolved((ObjectNode) jsonNode, target);</span>
+        }
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        for (JsonNode child : jsonNode) {</span>
+<span class="fc" id="L46">            resolveRefsRecursive(documents, child);</span>
+<span class="fc" id="L47">        }</span>
+<span class="fc" id="L48">    }</span>
+
+	private static Set&lt;String&gt; findRecursiveReferences(Documents documents) {
+		// the references within the target of each reference
+<span class="fc" id="L52">		Map&lt;String, Set&lt;String&gt;&gt; dependencies = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L53">		Deque&lt;String&gt; pending = new ArrayDeque&lt;&gt;(collectReferences(documents.getRootNode(), new LinkedHashSet&lt;&gt;()));</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">		while (!pending.isEmpty()) {</span>
+<span class="fc" id="L55">			String reference = pending.pop();</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">			if (!dependencies.containsKey(reference)) {</span>
+<span class="fc" id="L57">				Set&lt;String&gt; references = collectReferences(documents.find(reference), new LinkedHashSet&lt;&gt;());</span>
+<span class="fc" id="L58">				dependencies.put(reference, references);</span>
+<span class="fc" id="L59">				pending.addAll(references);</span>
 			}
-		}
-<span class="fc" id="L75">		return jsonPtrExpr;</span>
+<span class="fc" id="L61">		}</span>
+<span class="fc" id="L62">		Set&lt;String&gt; recursive = new HashSet&lt;&gt;();</span>
+<span class="fc bfc" id="L63" title="All 2 branches covered.">		for (String reference : dependencies.keySet()) {</span>
+<span class="fc bfc" id="L64" title="All 2 branches covered.">			if (isReachable(reference, dependencies)) {</span>
+<span class="fc" id="L65">				recursive.add(reference);</span>
+			}
+<span class="fc" id="L67">		}</span>
+<span class="fc" id="L68">		return recursive;</span>
 	}
 
-	private void incorporateResolved(JsonNode jsonNode, JsonNode resolved) {
-<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (resolved.isObject()) {</span>
-<span class="fc" id="L80">            ObjectNode objectNode = (ObjectNode) jsonNode;</span>
-<span class="fc" id="L81">            Iterator&lt;Map.Entry&lt;String, JsonNode&gt;&gt; fields = resolved.fields();</span>
-<span class="fc bfc" id="L82" title="All 2 branches covered.">            while (fields.hasNext()) {</span>
-<span class="fc" id="L83">                Map.Entry&lt;String, JsonNode&gt; entry = fields.next();</span>
-<span class="fc" id="L84">                objectNode.set(entry.getKey(), entry.getValue());</span>
-<span class="fc" id="L85">            }</span>
+	private static Set&lt;String&gt; collectReferences(JsonNode node, Set&lt;String&gt; references) {
+<span class="fc" id="L72">		String reference = Documents.referenceOf(node);</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">		if (reference != null) {</span>
+<span class="fc" id="L74">			references.add(reference);</span>
+		}
+<span class="fc bfc" id="L76" title="All 2 branches covered.">		for (JsonNode child : node) {</span>
+<span class="fc" id="L77">			collectReferences(child, references);</span>
+<span class="fc" id="L78">		}</span>
+<span class="fc" id="L79">		return references;</span>
+	}
+
+	/** Returns whether the target of the reference leads to the reference again. */
+	private static boolean isReachable(String reference, Map&lt;String, Set&lt;String&gt;&gt; dependencies) {
+<span class="fc" id="L84">		Set&lt;String&gt; visited = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L85">		Deque&lt;String&gt; pending = new ArrayDeque&lt;&gt;(dependencies.get(reference));</span>
+<span class="fc bfc" id="L86" title="All 2 branches covered.">		while (!pending.isEmpty()) {</span>
+<span class="fc" id="L87">			String next = pending.pop();</span>
+<span class="fc bfc" id="L88" title="All 2 branches covered.">			if (next.equals(reference)) {</span>
+<span class="fc" id="L89">				return true;</span>
+			}
+<span class="fc bfc" id="L91" title="All 2 branches covered.">			if (visited.add(next)) {</span>
+<span class="fc" id="L92">				pending.addAll(dependencies.get(next));</span>
+			}
+<span class="fc" id="L94">		}</span>
+<span class="fc" id="L95">		return false;</span>
+	}
+
+	private static void incorporateResolved(ObjectNode jsonNode, JsonNode resolved) {
+<span class="fc bfc" id="L99" title="All 2 branches covered.">        if (resolved.isObject()) {</span>
+<span class="fc" id="L100">            jsonNode.setAll((ObjectNode) resolved);</span>
         }
-<span class="fc" id="L87">    }</span>
+<span class="fc" id="L102">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

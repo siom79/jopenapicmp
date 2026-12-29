@@ -14,11 +14,11 @@ import java.util.List;
  * Difference of a boolean attribute. An attribute that is missing in the specification has the value &lt;code&gt;false&lt;/code&gt;.
  */
 @Getter
-<span class="pc" id="L17">@Setter</span>
-<span class="nc" id="L18">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L19">public class BooleanDiff implements DiffModel, HasCompatibilityChanges {</span>
-<span class="fc" id="L20">	private boolean oldValue;</span>
-<span class="fc" id="L21">	private boolean newValue;</span>
+	private boolean oldValue;
+	private boolean newValue;
 <span class="fc" id="L22">	private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
 <span class="fc" id="L23">	private List&lt;ApiCompatibilityChange&gt; apiCompatibilityChanges = new ArrayList&lt;&gt;();</span>
 

@@ -11,6 +11,7 @@ import lombok.ToString;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,78 +19,125 @@ import java.util.Objects;
 import java.util.Set;
 
 @Getter
-<span class="pc" id="L21">@Setter</span>
-<span class="fc" id="L22">@ToString</span>
-<span class="fc" id="L23">public class MapDiff implements DiffModel {</span>
-<span class="fc" id="L24">    private Map&lt;String, MapDiffEntry&gt; mapDiffEntries = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L25">    private Map&lt;String, Model&gt; oldValue;</span>
-<span class="fc" id="L26">    private Map&lt;String, Model&gt; newValue;</span>
-<span class="fc" id="L27">    private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
+@Setter
+@ToString
+<span class="fc" id="L24">public class MapDiff implements DiffModel {</span>
+<span class="fc" id="L25">    private Map&lt;String, MapDiffEntry&gt; mapDiffEntries = new HashMap&lt;&gt;();</span>
+    private Map&lt;String, Model&gt; oldValue;
+    private Map&lt;String, Model&gt; newValue;
+<span class="fc" id="L28">    private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
 
     @Getter
-<span class="pc" id="L30">    @Setter</span>
-<span class="nc" id="L31">    @ToString</span>
-<span class="fc" id="L32">    public static class MapDiffEntry implements DiffModel, HasCompatibilityChanges {</span>
-<span class="fc" id="L33">        private Model oldValue;</span>
-<span class="fc" id="L34">        private Model newValue;</span>
+    @Setter
+    @ToString
+<span class="fc" id="L33">    public static class MapDiffEntry implements DiffModel, HasCompatibilityChanges {</span>
+        private Model oldValue;
+        private Model newValue;
         /** null if the values of the map are plain values, see {@link #stringDiff} */
-<span class="fc" id="L36">        private ObjectDiff objectDiff;</span>
+        private ObjectDiff objectDiff;
         /** null if the values of the map are models, see {@link #objectDiff} */
-<span class="fc" id="L38">        private StringDiff stringDiff;</span>
-<span class="fc" id="L39">        private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
-<span class="fc" id="L40">		private List&lt;ApiCompatibilityChange&gt; apiCompatibilityChanges = new ArrayList&lt;&gt;();</span>
+        private StringDiff stringDiff;
+<span class="fc" id="L40">        private ChangeStatus changeStatus = ChangeStatus.UNCHANGED;</span>
+<span class="fc" id="L41">		private List&lt;ApiCompatibilityChange&gt; apiCompatibilityChanges = new ArrayList&lt;&gt;();</span>
 
 		public void addCompatibilityChange(ApiCompatibilityChange apiCompatibilityChange) {
-<span class="fc" id="L43">			this.apiCompatibilityChanges.add(apiCompatibilityChange);</span>
-<span class="fc" id="L44">		}</span>
+<span class="fc" id="L44">			this.apiCompatibilityChanges.add(apiCompatibilityChange);</span>
+<span class="fc" id="L45">		}</span>
+	}
+
+	private interface EntryComparator {
+		MapDiffEntry compare(String key, Object oldEntry, Object newEntry);
 	}
 
     public static MapDiff compare(Map&lt;String, Model&gt; oldValue, Map&lt;String, Model&gt; newValue) {
-<span class="fc" id="L48">        MapDiff mapDiff = new MapDiff();</span>
-<span class="fc" id="L49">        mapDiff.setOldValue(oldValue);</span>
-<span class="fc" id="L50">        mapDiff.setNewValue(newValue);</span>
-<span class="pc bpc" id="L51" title="1 of 4 branches missed.">        if (oldValue == null &amp;&amp; newValue != null) {</span>
-<span class="fc" id="L52">            mapDiff.setChangeStatus(ChangeStatus.ADDED);</span>
-<span class="pc bpc" id="L53" title="1 of 4 branches missed.">        } else if (oldValue != null &amp;&amp; newValue == null) {</span>
-<span class="fc" id="L54">            mapDiff.setChangeStatus(ChangeStatus.REMOVED);</span>
+<span class="nc" id="L53">        return compare(oldValue, newValue, new ComparisonContext());</span>
+    }
+
+	static MapDiff compare(Map&lt;String, Model&gt; oldValue, Map&lt;String, Model&gt; newValue, ComparisonContext context) {
+<span class="fc" id="L57">		return compare(oldValue, newValue, Collections.emptyMap(), (key, oldEntry, newEntry) -&gt; compareEntry(oldEntry, newEntry, context));</span>
+	}
+
+	/** The key of a path whose parameters have been renamed is the new path. */
+	static MapDiff comparePaths(Map&lt;String, Model&gt; oldValue, Map&lt;String, Model&gt; newValue, ComparisonContext context) {
+<span class="pc bpc" id="L62" title="2 of 4 branches missed.">		Map&lt;String, String&gt; renamedPaths = oldValue == null || newValue == null ? Collections.emptyMap()</span>
+<span class="fc" id="L63">			: PathMatcher.findRenamedPaths(oldValue.keySet(), newValue.keySet());</span>
+<span class="fc" id="L64">		Map&lt;String, String&gt; oldPaths = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L65">		renamedPaths.forEach((oldPath, newPath) -&gt; oldPaths.put(newPath, oldPath));</span>
+<span class="fc" id="L66">		return compare(oldValue, newValue, renamedPaths, (path, oldEntry, newEntry) -&gt; {</span>
+<span class="fc" id="L67">			context.setRenamedPathParameters(PathMatcher.findRenamedParameters(oldPaths.getOrDefault(path, path), path));</span>
+<span class="fc" id="L68">			MapDiffEntry entry = compareEntry(oldEntry, newEntry, context);</span>
+<span class="fc" id="L69">			context.setRenamedPathParameters(Collections.emptyMap());</span>
+<span class="fc" id="L70">			return entry;</span>
+		});
+	}
+
+	/** A schema that refers to itself is not compared again at the place of the reference. */
+	static MapDiff compareSchemaComponents(Map&lt;String, Model&gt; oldValue, Map&lt;String, Model&gt; newValue, ComparisonContext context) {
+<span class="fc" id="L76">		return compare(oldValue, newValue, Collections.emptyMap(), (key, oldEntry, newEntry) -&gt; {</span>
+<span class="fc" id="L77">			String reference = &quot;#/components/schemas/&quot; + key.replace(&quot;~&quot;, &quot;~0&quot;).replace(&quot;/&quot;, &quot;~1&quot;);</span>
+<span class="fc" id="L78">			context.enterComponent(reference);</span>
+<span class="fc" id="L79">			MapDiffEntry entry = compareEntry(oldEntry, newEntry, context);</span>
+<span class="fc" id="L80">			context.leave(() -&gt; entry.getObjectDiff().hasChanges(false));</span>
+<span class="fc" id="L81">			return entry;</span>
+		});
+	}
+
+	/** @param renamedKeys the new keys by the old keys */
+    private static MapDiff compare(Map&lt;String, Model&gt; oldValue, Map&lt;String, Model&gt; newValue, Map&lt;String, String&gt; renamedKeys, EntryComparator comparator) {
+<span class="fc" id="L87">        MapDiff mapDiff = new MapDiff();</span>
+<span class="fc" id="L88">        mapDiff.setOldValue(oldValue);</span>
+<span class="fc" id="L89">        mapDiff.setNewValue(newValue);</span>
+<span class="pc bpc" id="L90" title="1 of 4 branches missed.">        if (oldValue == null &amp;&amp; newValue != null) {</span>
+<span class="fc" id="L91">            mapDiff.setChangeStatus(ChangeStatus.ADDED);</span>
+<span class="pc bpc" id="L92" title="1 of 4 branches missed.">        } else if (oldValue != null &amp;&amp; newValue == null) {</span>
+<span class="fc" id="L93">            mapDiff.setChangeStatus(ChangeStatus.REMOVED);</span>
         }
         // the values are not necessarily models, e.g. the scopes of an OAuth flow are strings
-<span class="fc bfc" id="L57" title="All 2 branches covered.">        Map&lt;String, ?&gt; oldMap = oldValue == null ? Collections.emptyMap() : oldValue;</span>
-<span class="fc bfc" id="L58" title="All 2 branches covered.">        Map&lt;String, ?&gt; newMap = newValue == null ? Collections.emptyMap() : newValue;</span>
-<span class="fc" id="L59">        Set&lt;String&gt; keys = new LinkedHashSet&lt;&gt;(oldMap.keySet());</span>
-<span class="fc" id="L60">        keys.addAll(newMap.keySet());</span>
-<span class="fc bfc" id="L61" title="All 2 branches covered.">        for (String key : keys) {</span>
-<span class="fc" id="L62">            Object oldEntry = oldMap.get(key);</span>
-<span class="fc" id="L63">            Object newEntry = newMap.get(key);</span>
-<span class="fc bfc" id="L64" title="All 4 branches covered.">            if (oldEntry != null || newEntry != null) {</span>
-<span class="fc" id="L65">                mapDiff.mapDiffEntries.put(key, compareEntry(oldEntry, newEntry));</span>
+<span class="fc" id="L96">        Map&lt;String, Object&gt; oldMap = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">        if (oldValue != null) {</span>
+<span class="fc" id="L98">            ((Map&lt;String, ?&gt;) oldValue).forEach((key, value) -&gt; oldMap.put(renamedKeys.getOrDefault(key, key), value));</span>
+        }
+<span class="fc bfc" id="L100" title="All 2 branches covered.">        Map&lt;String, ?&gt; newMap = newValue == null ? Collections.emptyMap() : newValue;</span>
+<span class="fc" id="L101">        Set&lt;String&gt; keys = new LinkedHashSet&lt;&gt;(oldMap.keySet());</span>
+<span class="fc" id="L102">        keys.addAll(newMap.keySet());</span>
+<span class="fc bfc" id="L103" title="All 2 branches covered.">        for (String key : keys) {</span>
+<span class="fc" id="L104">            Object oldEntry = oldMap.get(key);</span>
+<span class="fc" id="L105">            Object newEntry = newMap.get(key);</span>
+<span class="fc bfc" id="L106" title="All 4 branches covered.">            if (oldEntry != null || newEntry != null) {</span>
+<span class="fc" id="L107">                mapDiff.mapDiffEntries.put(key, comparator.compare(key, oldEntry, newEntry));</span>
             }
-<span class="fc" id="L67">        }</span>
-<span class="fc" id="L68">        return mapDiff;</span>
+<span class="fc" id="L109">        }</span>
+<span class="fc" id="L110">        return mapDiff;</span>
     }
 
-    private static MapDiffEntry compareEntry(Object oldEntry, Object newEntry) {
-<span class="fc" id="L72">        MapDiffEntry mapDiffEntry = new MapDiffEntry();</span>
-<span class="fc bfc" id="L73" title="All 2 branches covered.">        if (oldEntry == null) {</span>
-<span class="fc" id="L74">            mapDiffEntry.setChangeStatus(ChangeStatus.ADDED);</span>
-<span class="fc bfc" id="L75" title="All 2 branches covered.">        } else if (newEntry == null) {</span>
-<span class="fc" id="L76">            mapDiffEntry.setChangeStatus(ChangeStatus.REMOVED);</span>
+    private static MapDiffEntry compareEntry(Object oldEntry, Object newEntry, ComparisonContext context) {
+<span class="fc" id="L114">        MapDiffEntry mapDiffEntry = new MapDiffEntry();</span>
+<span class="fc bfc" id="L115" title="All 2 branches covered.">        if (oldEntry == null) {</span>
+<span class="fc" id="L116">            mapDiffEntry.setChangeStatus(ChangeStatus.ADDED);</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        } else if (newEntry == null) {</span>
+<span class="fc" id="L118">            mapDiffEntry.setChangeStatus(ChangeStatus.REMOVED);</span>
         }
-<span class="fc bfc" id="L78" title="All 2 branches covered.">        Object entry = oldEntry != null ? oldEntry : newEntry;</span>
-<span class="fc bfc" id="L79" title="All 2 branches covered.">        if (entry instanceof Model) {</span>
-<span class="fc" id="L80">            mapDiffEntry.setOldValue((Model) oldEntry);</span>
-<span class="fc" id="L81">            mapDiffEntry.setNewValue((Model) newEntry);</span>
-<span class="fc" id="L82">            mapDiffEntry.setObjectDiff(ObjectDiff.compare(((Model) entry).getClass(), oldEntry, newEntry));</span>
+<span class="fc bfc" id="L120" title="All 2 branches covered.">        Object entry = oldEntry != null ? oldEntry : newEntry;</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (entry instanceof Model) {</span>
+<span class="fc" id="L122">            mapDiffEntry.setOldValue((Model) oldEntry);</span>
+<span class="fc" id="L123">            mapDiffEntry.setNewValue((Model) newEntry);</span>
+<span class="fc" id="L124">            mapDiffEntry.setObjectDiff(ObjectDiff.compare(((Model) entry).getClass(), oldEntry, newEntry, context));</span>
         } else {
-<span class="fc" id="L84">            StringDiff stringDiff = StringDiff.compare(null, null, Objects.toString(oldEntry, null), Objects.toString(newEntry, null));</span>
-<span class="fc" id="L85">            mapDiffEntry.setStringDiff(stringDiff);</span>
-<span class="fc" id="L86">            mapDiffEntry.setChangeStatus(stringDiff.getChangeStatus());</span>
+<span class="fc" id="L126">            StringDiff stringDiff = StringDiff.compare(null, null, Objects.toString(oldEntry, null), Objects.toString(newEntry, null));</span>
+<span class="fc" id="L127">            mapDiffEntry.setStringDiff(stringDiff);</span>
+<span class="fc" id="L128">            mapDiffEntry.setChangeStatus(stringDiff.getChangeStatus());</span>
         }
-<span class="fc" id="L88">        return mapDiffEntry;</span>
+<span class="fc" id="L130">        return mapDiffEntry;</span>
     }
+
+	/** Returns whether any of the entries differs. */
+	boolean hasChanges(boolean withRecursion) {
+<span class="pc bpc" id="L135" title="1 of 4 branches missed.">		return changeStatus != ChangeStatus.UNCHANGED || mapDiffEntries.values().stream().anyMatch(entry -&gt;</span>
+<span class="pc bpc" id="L136" title="1 of 6 branches missed.">			entry.getChangeStatus() != ChangeStatus.UNCHANGED || entry.getObjectDiff() != null &amp;&amp; entry.getObjectDiff().hasChangesAsPart(withRecursion));</span>
+	}
 
     public boolean isEmpty() {
-<span class="fc" id="L92">        return this.mapDiffEntries.isEmpty();</span>
+<span class="fc" id="L140">        return this.mapDiffEntries.isEmpty();</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

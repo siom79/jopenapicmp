@@ -11,22 +11,22 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Getter
-<span class="pc" id="L14">@Setter</span>
-<span class="nc" id="L15">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L16">public class PathItem implements Model, Reference {</span>
 	@JsonProperty(&quot;$ref&quot;)
-<span class="nc" id="L18">	private String ref;</span>
-<span class="nc" id="L19">	private String summary;</span>
-<span class="nc" id="L20">	private String description;</span>
-<span class="fc" id="L21">	private Operation get;</span>
-<span class="nc" id="L22">	private Operation put;</span>
-<span class="nc" id="L23">	private Operation post;</span>
-<span class="nc" id="L24">	private Operation delete;</span>
-<span class="nc" id="L25">	private Operation options;</span>
-<span class="nc" id="L26">	private Operation head;</span>
-<span class="nc" id="L27">	private Operation patch;</span>
-<span class="nc" id="L28">	private Operation trace;</span>
-<span class="pc" id="L29">	private List&lt;Server&gt; servers = new ArrayList&lt;&gt;();</span>
+	private String ref;
+	private String summary;
+	private String description;
+	private Operation get;
+	private Operation put;
+	private Operation post;
+	private Operation delete;
+	private Operation options;
+	private Operation head;
+	private Operation patch;
+	private Operation trace;
+<span class="fc" id="L29">	private List&lt;Server&gt; servers = new ArrayList&lt;&gt;();</span>
 <span class="fc" id="L30">	private List&lt;Parameter&gt; parameters = new ArrayList&lt;&gt;();</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

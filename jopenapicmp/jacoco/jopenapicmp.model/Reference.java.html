@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Reference.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.model</a> &gt; <span class="el_source">Reference.java</span></div><h1>Reference.java</h1><pre class="source lang-java linenums">package jopenapicmp.model;
+
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
+
+public interface Reference {
+    String getRef();
+
+	/**
+	 * The parser replaces references by the content they refer to. This is not possible for recursive references: such an
+	 * element has no content of its own but knows its target.
+	 *
+	 * @return the referenced element or null if this element is not a recursive reference
+	 */
+	default Model getTarget() {
+<span class="fc" id="L17">		return null;</span>
+	}
+
+	/** Returns the element that has the content of the given one, i.e. follows recursive references. */
+	static Object contentOf(Object element) {
+<span class="fc" id="L22">		Object content = element;</span>
+<span class="fc" id="L23">		Set&lt;Object&gt; visited = Collections.newSetFromMap(new IdentityHashMap&lt;&gt;());</span>
+<span class="pc bpc" id="L24" title="1 of 6 branches missed.">		while (content instanceof Reference &amp;&amp; ((Reference) content).getTarget() != null &amp;&amp; visited.add(content)) {</span>
+<span class="fc" id="L25">			content = ((Reference) content).getTarget();</span>
+		}
+<span class="fc" id="L27">		return content;</span>
+	}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

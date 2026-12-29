@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComparisonContext.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.cmp.diff</a> &gt; <span class="el_source">ComparisonContext.java</span></div><h1>ComparisonContext.java</h1><pre class="source lang-java linenums">package jopenapicmp.cmp.diff;
+
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
+
+/**
+ * State of a comparison. Each pair of recursive schemas is compared at most once within the outermost recursive schema,
+ * hence all their changes are found at each place that uses them, but the result is finite. As the schemas of large
+ * specifications often refer to each other, schemas that are known to not lead to any further change are skipped.
+ * Pairs that have only been compared within an attribute the compatibility check ignores are compared once more at a place
+ * that is rated, otherwise their changes would not be rated at all.
+ */
+<span class="fc" id="L22">class ComparisonContext {</span>
+<span class="fc" id="L23">	private static final List&lt;String&gt; NO_PAIR = Collections.emptyList();</span>
+	/** the pairs that have been compared within the current outermost schema at a place that is rated */
+<span class="fc" id="L25">	private final Set&lt;List&lt;String&gt;&gt; compared = new HashSet&lt;&gt;();</span>
+	/** like {@link #compared} for the places that are not rated */
+<span class="fc" id="L27">	private final Set&lt;List&lt;String&gt;&gt; comparedUnrated = new HashSet&lt;&gt;();</span>
+	/** number of the current attributes that are not rated */
+	private int unrated;
+	/** the pairs that are currently compared, beginning with the innermost one */
+<span class="fc" id="L31">	private final Deque&lt;List&lt;String&gt;&gt; current = new ArrayDeque&lt;&gt;();</span>
+	/** the pairs of recursive schemas used by a pair */
+<span class="fc" id="L33">	private final Map&lt;List&lt;String&gt;, Set&lt;List&lt;String&gt;&gt;&gt; usedPairs = new HashMap&lt;&gt;();</span>
+	/** whether a pair differs, not considering the content of the pairs it uses */
+<span class="fc" id="L35">	private final Map&lt;List&lt;String&gt;, Boolean&gt; changed = new HashMap&lt;&gt;();</span>
+	/** number of current pairs that are references, i.e. not components */
+	private int references;
+<span class="fc" id="L38">	private Map&lt;String, String&gt; renamedPathParameters = Collections.emptyMap();</span>
+
+	/**
+	 * Has to be followed by {@link #leave(BooleanSupplier)} if it returns true.
+	 *
+	 * @param oldReference null if the schema is not a reference
+	 * @param newReference null if the schema is not a reference
+	 * @return false if the comparison would not find any further change
+	 */
+	boolean enter(String oldReference, String newReference) {
+<span class="pc bpc" id="L48" title="2 of 4 branches missed.">		if (oldReference == null || newReference == null) {</span>
+<span class="nc" id="L49">			references++;</span>
+<span class="nc" id="L50">			current.push(NO_PAIR);</span>
+<span class="nc" id="L51">			return true;</span>
+		}
+<span class="fc" id="L53">		List&lt;String&gt; pair = Arrays.asList(oldReference, newReference);</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">		current.stream().filter(p -&gt; p != NO_PAIR).findFirst()</span>
+<span class="fc" id="L55">			.ifPresent(user -&gt; usedPairs.computeIfAbsent(user, k -&gt; new LinkedHashSet&lt;&gt;()).add(pair));</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">		if (!leadsToChange(pair)) {</span>
+<span class="fc" id="L57">			return false;</span>
+		}
+<span class="fc" id="L59">		references++;</span>
+<span class="fc" id="L60">		start(pair);</span>
+<span class="fc" id="L61">		return true;</span>
+	}
+
+	/** Like {@link #enter(String, String)} for a component that has to be compared in any case. */
+	void enterComponent(String reference) {
+<span class="fc" id="L66">		start(Arrays.asList(reference, reference));</span>
+<span class="fc" id="L67">	}</span>
+
+	private void start(List&lt;String&gt; pair) {
+<span class="fc bfc" id="L70" title="All 2 branches covered.">		(unrated &gt; 0 ? comparedUnrated : compared).add(pair);</span>
+<span class="fc" id="L71">		current.push(pair);</span>
+<span class="fc" id="L72">	}</span>
+
+	/** @param hasChanges returns whether the pair differs, not considering the content of the recursive schemas it uses */
+	void leave(BooleanSupplier hasChanges) {
+<span class="fc" id="L76">		List&lt;String&gt; pair = current.pop();</span>
+<span class="pc bpc" id="L77" title="1 of 4 branches missed.">		if (pair != NO_PAIR &amp;&amp; !changed.containsKey(pair)) {</span>
+<span class="fc" id="L78">			changed.put(pair, hasChanges.getAsBoolean());</span>
+		}
+<span class="fc" id="L80">		references = Math.max(0, references - 1);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">		if (current.isEmpty()) {</span>
+<span class="fc" id="L82">			compared.clear();</span>
+<span class="fc" id="L83">			comparedUnrated.clear();</span>
+		}
+<span class="fc" id="L85">	}</span>
+
+	/** Has to be called before the content of an attribute is compared that the compatibility check ignores. */
+	void enterUnrated() {
+<span class="fc" id="L89">		unrated++;</span>
+<span class="fc" id="L90">	}</span>
+
+	void leaveUnrated() {
+<span class="fc" id="L93">		unrated--;</span>
+<span class="fc" id="L94">	}</span>
+
+	private boolean isCompared(List&lt;String&gt; pair) {
+<span class="pc bpc" id="L97" title="1 of 6 branches missed.">		return compared.contains(pair) || unrated &gt; 0 &amp;&amp; comparedUnrated.contains(pair);</span>
+	}
+
+	/** Returns whether the current element is part of the content of a recursive reference. */
+	boolean isWithinReference() {
+<span class="fc bfc" id="L102" title="All 2 branches covered.">		return references &gt; 0;</span>
+	}
+
+	/** Returns whether a pair that has changes or is still unknown can be reached without using the compared ones. */
+	private boolean leadsToChange(List&lt;String&gt; start) {
+<span class="fc" id="L107">		Set&lt;List&lt;String&gt;&gt; visited = new HashSet&lt;&gt;();</span>
+<span class="fc" id="L108">		Deque&lt;List&lt;String&gt;&gt; pending = new ArrayDeque&lt;&gt;();</span>
+<span class="fc" id="L109">		pending.add(start);</span>
+<span class="fc bfc" id="L110" title="All 2 branches covered.">		while (!pending.isEmpty()) {</span>
+<span class="fc" id="L111">			List&lt;String&gt; pair = pending.pop();</span>
+<span class="fc bfc" id="L112" title="All 4 branches covered.">			if (!isCompared(pair) &amp;&amp; visited.add(pair)) {</span>
+<span class="fc bfc" id="L113" title="All 2 branches covered.">				if (changed.getOrDefault(pair, true)) {</span>
+<span class="fc" id="L114">					return true;</span>
+				}
+<span class="fc" id="L116">				pending.addAll(usedPairs.getOrDefault(pair, Collections.emptySet()));</span>
+			}
+<span class="fc" id="L118">		}</span>
+<span class="fc" id="L119">		return false;</span>
+	}
+
+	/** @param renamedPathParameters the new names of the parameters of the current path by their old names */
+	void setRenamedPathParameters(Map&lt;String, String&gt; renamedPathParameters) {
+<span class="fc" id="L124">		this.renamedPathParameters = renamedPathParameters;</span>
+<span class="fc" id="L125">	}</span>
+
+	String newNameOfPathParameter(String oldName) {
+<span class="fc" id="L128">		return renamedPathParameters.getOrDefault(oldName, oldName);</span>
+	}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

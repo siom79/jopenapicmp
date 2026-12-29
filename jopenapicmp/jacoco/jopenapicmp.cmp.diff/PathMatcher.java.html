@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PathMatcher.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">jopenapicmp</a> &gt; <a href="index.source.html" class="el_package">jopenapicmp.cmp.diff</a> &gt; <span class="el_source">PathMatcher.java</span></div><h1>PathMatcher.java</h1><pre class="source lang-java linenums">package jopenapicmp.cmp.diff;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The names of path parameters are not part of the requests, hence &lt;code&gt;/users/{id}&lt;/code&gt; and
+ * &lt;code&gt;/users/{userId}&lt;/code&gt; are the same path.
+ */
+final class PathMatcher {
+<span class="fc" id="L17">	private static final Pattern PARAMETER = Pattern.compile(&quot;\\{([^/{}]+)}&quot;);</span>
+
+	private PathMatcher() {
+	}
+
+	/** Returns the new names of the paths that differ only in the names of their parameters by their old names. */
+	static Map&lt;String, String&gt; findRenamedPaths(Set&lt;String&gt; oldPaths, Set&lt;String&gt; newPaths) {
+<span class="fc" id="L24">		Map&lt;String, List&lt;String&gt;&gt; oldByTemplate = groupUnmatched(oldPaths, newPaths);</span>
+<span class="fc" id="L25">		Map&lt;String, List&lt;String&gt;&gt; newByTemplate = groupUnmatched(newPaths, oldPaths);</span>
+<span class="fc" id="L26">		Map&lt;String, String&gt; renamed = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L27">		oldByTemplate.forEach((template, oldNames) -&gt; {</span>
+<span class="fc" id="L28">			List&lt;String&gt; newNames = newByTemplate.get(template);</span>
+<span class="pc bpc" id="L29" title="1 of 6 branches missed.">			if (newNames != null &amp;&amp; oldNames.size() == 1 &amp;&amp; newNames.size() == 1) {</span>
+<span class="fc" id="L30">				renamed.put(oldNames.get(0), newNames.get(0));</span>
+			}
+<span class="fc" id="L32">		});</span>
+<span class="fc" id="L33">		return renamed;</span>
+	}
+
+	private static Map&lt;String, List&lt;String&gt;&gt; groupUnmatched(Set&lt;String&gt; paths, Set&lt;String&gt; otherPaths) {
+<span class="fc" id="L37">		Map&lt;String, List&lt;String&gt;&gt; byTemplate = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">		for (String path : paths) {</span>
+<span class="fc bfc" id="L39" title="All 2 branches covered.">			if (!otherPaths.contains(path)) {</span>
+<span class="fc" id="L40">				byTemplate.computeIfAbsent(PARAMETER.matcher(path).replaceAll(&quot;{}&quot;), k -&gt; new ArrayList&lt;&gt;()).add(path);</span>
+			}
+<span class="fc" id="L42">		}</span>
+<span class="fc" id="L43">		return byTemplate;</span>
+	}
+
+	/** Returns the new names of the parameters by their old names. */
+	static Map&lt;String, String&gt; findRenamedParameters(String oldPath, String newPath) {
+<span class="fc" id="L48">		Map&lt;String, String&gt; renamed = new LinkedHashMap&lt;&gt;();</span>
+<span class="fc" id="L49">		Matcher oldMatcher = PARAMETER.matcher(oldPath);</span>
+<span class="fc" id="L50">		Matcher newMatcher = PARAMETER.matcher(newPath);</span>
+<span class="pc bpc" id="L51" title="1 of 4 branches missed.">		while (oldMatcher.find() &amp;&amp; newMatcher.find()) {</span>
+<span class="fc" id="L52">			renamed.put(oldMatcher.group(1), newMatcher.group(1));</span>
+		}
+<span class="fc" id="L54">		return renamed;</span>
+	}
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

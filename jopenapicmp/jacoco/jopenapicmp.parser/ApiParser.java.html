@@ -7,83 +7,121 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import jopenapicmp.JAsyncApiCmpUserException;
+import jopenapicmp.loader.FileLoader;
 import jopenapicmp.model.Api;
 import jopenapicmp.model.asyncapi.AsyncApi;
 import jopenapicmp.model.openapi.OpenApi;
 
-<span class="fc" id="L14">public class ApiParser {</span>
+import java.io.IOException;
 
-<span class="fc" id="L16">    private enum Format {</span>
-<span class="fc" id="L17">        JSON, YAML</span>
+public class ApiParser {
+
+<span class="fc" id="L19">    private enum Format {</span>
+<span class="fc" id="L20">        JSON, YAML</span>
     }
 
+	/** null if the specification must not refer to other files */
+	private final FileLoader fileLoader;
+
+	/**
+	 * Creates a parser that does not access any files. References to other files are errors, hence it is suited for
+	 * specifications of unknown origin.
+	 */
+	public ApiParser() {
+<span class="fc" id="L31">		this(null);</span>
+<span class="fc" id="L32">	}</span>
+
+	/**
+	 * Creates a parser that follows references to other files. The path passed to {@link #parse(byte[], String)} has to be
+	 * the location of the specification, as the references are relative to it.
+	 */
+<span class="fc" id="L38">	public ApiParser(FileLoader fileLoader) {</span>
+<span class="fc" id="L39">		this.fileLoader = fileLoader;</span>
+<span class="fc" id="L40">	}</span>
+
     public Api parse(byte[] file, String filePath) {
-<span class="fc" id="L21">        Format format = detectFormat(file);</span>
+<span class="fc" id="L43">        Format format = detectFormat(file);</span>
 		Api api;
-<span class="fc bfc" id="L23" title="All 2 branches covered.">        if (format == Format.JSON) {</span>
-<span class="fc" id="L24">			api = parseJson(file, filePath);</span>
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (format == Format.JSON) {</span>
+<span class="fc" id="L46">			api = parseJson(file, filePath);</span>
         } else {
-<span class="fc" id="L26">			api = parseYaml(file, filePath);</span>
+<span class="fc" id="L48">			api = parseYaml(file, filePath);</span>
         }
-<span class="fc" id="L28">        return api;</span>
+<span class="fc" id="L50">        return api;</span>
     }
 
 	private Class&lt;? extends Api&gt; detectType(JsonNode rootNode) {
-<span class="pc bpc" id="L32" title="1 of 2 branches missed.">		if (rootNode.isObject()) {</span>
-<span class="fc" id="L33">			ObjectNode objectNode = (ObjectNode) rootNode;</span>
-<span class="fc" id="L34">			JsonNode value = objectNode.findValue(&quot;asyncapi&quot;);</span>
-<span class="fc bfc" id="L35" title="All 2 branches covered.">			if (value != null) {</span>
-<span class="fc" id="L36">				return AsyncApi.class;</span>
+<span class="pc bpc" id="L54" title="1 of 2 branches missed.">		if (rootNode.isObject()) {</span>
+<span class="fc" id="L55">			ObjectNode objectNode = (ObjectNode) rootNode;</span>
+<span class="fc" id="L56">			JsonNode value = objectNode.findValue(&quot;asyncapi&quot;);</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">			if (value != null) {</span>
+<span class="fc" id="L58">				return AsyncApi.class;</span>
 			}
-<span class="fc" id="L38">			value = objectNode.findValue(&quot;openapi&quot;);</span>
-<span class="pc bpc" id="L39" title="1 of 2 branches missed.">			if (value != null) {</span>
-<span class="fc" id="L40">				return OpenApi.class;</span>
+<span class="fc" id="L60">			value = objectNode.findValue(&quot;openapi&quot;);</span>
+<span class="pc bpc" id="L61" title="1 of 2 branches missed.">			if (value != null) {</span>
+<span class="fc" id="L62">				return OpenApi.class;</span>
 			}
 		}
-<span class="nc" id="L43">		throw new JAsyncApiCmpUserException(&quot;Could not detect ASyncApi or OpenApi format: missing top-level property &quot; +</span>
+<span class="nc" id="L65">		throw new JAsyncApiCmpUserException(&quot;Could not detect ASyncApi or OpenApi format: missing top-level property &quot; +</span>
 			&quot;'asyncapi' or 'openapi'.&quot;);
 	}
 
 	Api parseYaml(byte[] file, String filePath) {
-<span class="fc" id="L48">        ObjectMapper mapper = new YAMLMapper();</span>
-<span class="fc" id="L49">        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);</span>
-<span class="fc" id="L50">        mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));</span>
+<span class="fc" id="L70">        ObjectMapper mapper = new YAMLMapper();</span>
+<span class="fc" id="L71">        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);</span>
+<span class="fc" id="L72">        mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));</span>
         try {
-<span class="fc" id="L52">            JsonNode jsonNode = mapper.readTree(file);</span>
-<span class="fc" id="L53">            ReferenceResolver resolver = new ReferenceResolver();</span>
-<span class="fc" id="L54">            resolver.resolveRefs(jsonNode);</span>
-<span class="fc" id="L55">            return mapper.treeToValue(jsonNode, detectType(jsonNode));</span>
-<span class="fc" id="L56">        } catch (Exception e) {</span>
-<span class="fc" id="L57">            throw new JAsyncApiCmpUserException(&quot;Failed to parse YAML (&quot; + filePath + &quot;): &quot; + e.getMessage(), e);</span>
+<span class="fc" id="L74">            return read(mapper, file, filePath);</span>
+<span class="fc" id="L75">        } catch (Exception e) {</span>
+<span class="fc" id="L76">            throw new JAsyncApiCmpUserException(&quot;Failed to parse YAML (&quot; + filePath + &quot;): &quot; + e.getMessage(), e);</span>
         }
     }
 
 	Api parseJson(byte[] file, String filePath) {
-<span class="fc" id="L62">        ObjectMapper mapper = new ObjectMapper();</span>
-<span class="fc" id="L63">        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);</span>
-<span class="fc" id="L64">        mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));</span>
+<span class="fc" id="L81">        ObjectMapper mapper = new ObjectMapper();</span>
+<span class="fc" id="L82">        mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);</span>
+<span class="fc" id="L83">        mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));</span>
         try {
-<span class="fc" id="L66">            JsonNode jsonNode = mapper.readTree(file);</span>
-<span class="fc" id="L67">            ReferenceResolver resolver = new ReferenceResolver();</span>
-<span class="fc" id="L68">            resolver.resolveRefs(jsonNode);</span>
-<span class="fc" id="L69">            return mapper.treeToValue(jsonNode, detectType(jsonNode));</span>
-<span class="fc" id="L70">        } catch (Exception e) {</span>
-<span class="fc" id="L71">            throw new JAsyncApiCmpUserException(&quot;Failed to parse JSON (&quot; + filePath + &quot;): &quot; + e.getMessage(), e);</span>
+<span class="fc" id="L85">            return read(mapper, file, filePath);</span>
+<span class="fc" id="L86">        } catch (Exception e) {</span>
+<span class="fc" id="L87">            throw new JAsyncApiCmpUserException(&quot;Failed to parse JSON (&quot; + filePath + &quot;): &quot; + e.getMessage(), e);</span>
         }
     }
 
+	private Api read(ObjectMapper mapper, byte[] file, String filePath) throws IOException {
+<span class="fc" id="L92">		JsonNode jsonNode = mapper.readTree(file);</span>
+<span class="fc bfc" id="L93" title="All 2 branches covered.">		Documents documents = fileLoader == null ? new Documents(jsonNode) : new Documents(jsonNode, filePath, this::readExternalDocument);</span>
+<span class="fc" id="L94">		ReferenceResolver resolver = new ReferenceResolver();</span>
+<span class="fc" id="L95">		resolver.resolveRefs(documents);</span>
+<span class="fc" id="L96">		Api api = mapper.treeToValue(jsonNode, detectType(jsonNode));</span>
+<span class="fc bfc" id="L97" title="All 2 branches covered.">		if (!resolver.getRecursiveReferences().isEmpty()) {</span>
+<span class="fc" id="L98">			new RecursiveReferenceLinker(mapper, documents, resolver.getRecursiveReferences()).link(api);</span>
+		}
+<span class="fc" id="L100">		return api;</span>
+	}
+
+	private JsonNode readExternalDocument(String path) {
+<span class="fc" id="L104">		byte[] file = fileLoader.loadFileFromDisc(path);</span>
+<span class="fc bfc" id="L105" title="All 2 branches covered.">		ObjectMapper mapper = detectFormat(file) == Format.JSON ? new ObjectMapper() : new YAMLMapper();</span>
+		try {
+<span class="fc" id="L107">			return mapper.readTree(file);</span>
+<span class="nc" id="L108">		} catch (IOException e) {</span>
+<span class="nc" id="L109">			throw new JAsyncApiCmpUserException(&quot;Failed to parse &quot; + path + &quot;: &quot; + e.getMessage(), e);</span>
+		}
+	}
+
     private Format detectFormat(byte[] file) {
-<span class="pc bfc" id="L76" title="All 2 branches covered.">        for (byte b : file) {</span>
-<span class="fc" id="L77">            char c = (char) b;</span>
-<span class="pc bpc" id="L78" title="1 of 2 branches missed.">            if (!Character.isWhitespace(c)) {</span>
-<span class="fc bfc" id="L79" title="All 2 branches covered.">                if (c == '{') {</span>
-<span class="fc" id="L80">                    return Format.JSON;</span>
+<span class="pc bfc" id="L114" title="All 2 branches covered.">        for (byte b : file) {</span>
+<span class="fc" id="L115">            char c = (char) b;</span>
+<span class="pc bpc" id="L116" title="1 of 2 branches missed.">            if (!Character.isWhitespace(c)) {</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">                if (c == '{') {</span>
+<span class="fc" id="L118">                    return Format.JSON;</span>
                 } else {
-<span class="fc" id="L82">                    return Format.YAML;</span>
+<span class="fc" id="L120">                    return Format.YAML;</span>
                 }
             }
         }
-<span class="fc" id="L86">        throw new JAsyncApiCmpUserException(&quot;Could not detect YAML or JSON format.&quot;);</span>
+<span class="fc" id="L124">        throw new JAsyncApiCmpUserException(&quot;Could not detect YAML or JSON format.&quot;);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

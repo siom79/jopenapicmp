@@ -3,13 +3,16 @@
 import lombok.Getter;
 import lombok.Setter;
 
-<span class="fc" id="L6">@Setter</span>
+@Setter
 @Getter
 <span class="fc" id="L8">public class Config {</span>
-<span class="fc" id="L9">    private String oldPath;</span>
-<span class="fc" id="L10">    private String newPath;</span>
+    private String oldPath;
+    private String newPath;
     /** path of the HTML report or null if no report should be written */
-<span class="fc" id="L12">    private String htmlFile;</span>
+    private String htmlFile;
+    /** true if a backward incompatible change should lead to exit code 1 */
+    private boolean failOnIncompatible;
+    private boolean help;
 
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

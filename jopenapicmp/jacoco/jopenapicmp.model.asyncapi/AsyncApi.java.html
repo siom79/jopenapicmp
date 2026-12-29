@@ -13,19 +13,19 @@ import java.util.List;
 import java.util.Map;
 
 @Getter
-<span class="pc" id="L16">@Setter</span>
-<span class="fc" id="L17">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L18">public class AsyncApi implements Api, Model {</span>
-<span class="fc" id="L19">    private String asyncapi;</span>
-<span class="fc" id="L20">    private String id;</span>
-<span class="fc" id="L21">    private Info info;</span>
+    private String asyncapi;
+    private String id;
+    private Info info;
 <span class="fc" id="L22">    private Map&lt;String, Server&gt; servers = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L23">    private String defaultContentType;</span>
+    private String defaultContentType;
 <span class="fc" id="L24">    private Map&lt;String, Channel&gt; channels = new HashMap&lt;&gt;();</span>
 <span class="fc" id="L25">    private Map&lt;String, Operation&gt; operations = new HashMap&lt;&gt;();</span>
-<span class="fc" id="L26">    private Components components;</span>
+    private Components components;
 <span class="fc" id="L27">    private List&lt;Tag&gt; tags = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L28">    private ExternalDocumentation externalDocs;</span>
-<span class="fc" id="L29">    private JsonNode jsonNode;</span>
+    private ExternalDocumentation externalDocs;
+    private JsonNode jsonNode;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>

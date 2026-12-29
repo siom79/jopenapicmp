@@ -13,28 +13,28 @@ import java.util.List;
 import java.util.Map;
 
 @Getter
-<span class="pc" id="L16">@Setter</span>
-<span class="nc" id="L17">@ToString</span>
+@Setter
+@ToString
 <span class="fc" id="L18">public class Server implements Reference, Model {</span>
     @Version(until = Version.Versions.V2_6_0)
-<span class="fc" id="L20">    private String url;</span>
+    private String url;
     @Version(since = Version.Versions.V3_0_0)
-<span class="fc" id="L22">    private String host;</span>
-<span class="fc" id="L23">    private String protocol;</span>
-<span class="fc" id="L24">    private String protocolVersion;</span>
-<span class="fc" id="L25">    private String pathname;</span>
-<span class="fc" id="L26">    private String description;</span>
-<span class="nc" id="L27">    private String title;</span>
-<span class="nc" id="L28">    private String summary;</span>
+    private String host;
+    private String protocol;
+    private String protocolVersion;
+    private String pathname;
+    private String description;
+    private String title;
+    private String summary;
 <span class="fc" id="L29">    private Map&lt;String, ServerVariable&gt; variables = new HashMap&lt;&gt;();</span>
     @Version(since = Version.Versions.V3_0_0)
-<span class="nc" id="L31">    private SecurityScheme securityScheme;</span>
+    private SecurityScheme securityScheme;
     @Version(until = Version.Versions.V2_6_0)
-<span class="nc" id="L33">    private SecurityRequirement security;</span>
+    private SecurityRequirement security;
 <span class="fc" id="L34">    private List&lt;Tag&gt; tags = new ArrayList&lt;&gt;();</span>
-<span class="nc" id="L35">    private ExternalDocumentation externalDocs;</span>
-<span class="nc" id="L36">    private ServerBinding bindings;</span>
+    private ExternalDocumentation externalDocs;
+    private ServerBinding bindings;
     @JsonProperty(&quot;$ref&quot;)
-<span class="nc" id="L38">    private String ref;</span>
+    private String ref;
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.8.202204050719</span></div></body></html>
