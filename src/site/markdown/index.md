@@ -4,7 +4,7 @@ jopenapicmp is a tool to compare two versions of an [OpenAPI](https://swagger.io
 an [asyncapi](https://www.asyncapi.com/) specification:
 
 ```bash
-java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml
+java -jar jopenapicmp/target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml
 ```
 A read-to-use jar file with all dependencies can be downloaded from the Maven Central Repository [here](https://repo1.maven.org/maven2/io/github/siom79/jopenapicmp/jopenapicmp/0.0.5/jopenapicmp-0.0.5-jar-with-dependencies.jar).
 
@@ -83,6 +83,10 @@ features:
 - Evaluation of more changes as breaking or not-breaking
 - Gradle plugin
 
+## Online
+
+You can try it out online [here](https://www.japicmp.de/).
+
 ## Usage
 
 To use the tool you can clone the repository, build the tool and run it:
@@ -91,7 +95,7 @@ To use the tool you can clone the repository, build the tool and run it:
 git clone https://github.com/siom79/jopenapicmp.git
 cd jopenapicmp
 mvn package
-java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml
+java -jar jopenapicmp/target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml
 ```
 
 A read-to-use jar file with all dependencies can be downloaded from the Maven Central Repository [here](https://repo1.maven.org/maven2/io/github/siom79/jopenapicmp/jopenapicmp/0.0.5/jopenapicmp-0.0.5-jar-with-dependencies.jar).
@@ -212,7 +216,7 @@ channels: # ===
 The option `--html-file` additionally writes a report as a single HTML file without external dependencies:
 
 ```bash
-java -jar target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml --html-file report.html
+java -jar jopenapicmp/target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml --html-file report.html
 ```
 
 It contains a section for each changed operation or channel with search, filters and a light and a dark theme. Changes of
@@ -222,6 +226,21 @@ components show the most severe rating of the places where they are used, with l
 
 The maven plugin writes the report to `target/jopenapicmp.html`. Set the parameter `skipHtmlReport` (property
 `jopenapicmp.skipHtmlReport`) to `true` to turn it off.
+
+### Exit codes
+
+| Exit code | Meaning |
+|-----------|---------|
+| 0 | success |
+| 1 | backward incompatible changes have been found (only with the option `--fail-on-incompatible`) |
+| 2 | error, e.g. a file cannot be read or an argument is unknown |
+
+```bash
+java -jar jopenapicmp/target/jopenapicmp-0.0.5-jar-with-dependencies.jar -o old.yaml -n new.yaml --fail-on-incompatible
+```
+
+Set the parameter `failOnIncompatible` (property `jopenapicmp.failOnIncompatible`) of the maven plugin to `true` to let the
+build fail in this case. The reports are written nevertheless.
 
 ### Incompatibilities
 
@@ -290,3 +309,99 @@ The following incompatibilities are detected:
 | SCHEMA_TYPE_RESTRICTED | false | true |
 | RESPONSE_TYPE_EXTENDED | false | true |
 | RESPONSE_TYPE_RESTRICTED | true | false |
+| SCHEMA_ENUM_ADDED | false | true |
+| SCHEMA_ENUM_REMOVED | true | false |
+| RESPONSE_ENUM_ADDED | true | false |
+| RESPONSE_ENUM_REMOVED | false | true |
+| SCHEMA_PATTERN_CHANGED | false | false |
+| SCHEMA_PATTERN_ADDED | false | true |
+| SCHEMA_PATTERN_REMOVED | true | false |
+| RESPONSE_PATTERN_ADDED | true | false |
+| RESPONSE_PATTERN_REMOVED | false | true |
+| SCHEMA_FORMAT_CHANGED | false | false |
+| SCHEMA_FORMAT_EXTENDED | true | false |
+| SCHEMA_FORMAT_RESTRICTED | false | true |
+| RESPONSE_FORMAT_EXTENDED | false | true |
+| RESPONSE_FORMAT_RESTRICTED | true | false |
+| SCHEMA_MIN_ITEMS_INCREASED | false | true |
+| SCHEMA_MIN_ITEMS_DECREASED | true | false |
+| SCHEMA_MAX_ITEMS_INCREASED | true | false |
+| SCHEMA_MAX_ITEMS_DECREASED | false | true |
+| RESPONSE_MIN_ITEMS_INCREASED | true | false |
+| RESPONSE_MIN_ITEMS_DECREASED | false | true |
+| RESPONSE_MAX_ITEMS_INCREASED | false | true |
+| RESPONSE_MAX_ITEMS_DECREASED | true | false |
+| SCHEMA_ALTERNATIVES_CHANGED | false | false |
+| SCHEMA_ALTERNATIVE_ADDED | true | false |
+| SCHEMA_ALTERNATIVE_REMOVED | false | true |
+| RESPONSE_ALTERNATIVE_ADDED | false | true |
+| RESPONSE_ALTERNATIVE_REMOVED | true | false |
+| RESPONSE_HEADER_ADDED | true | true |
+| RESPONSE_HEADER_REMOVED | false | true |
+| RESPONSE_HEADER_BECAME_REQUIRED | true | false |
+| RESPONSE_HEADER_BECAME_OPTIONAL | false | true |
+| SECURITY_CHANGED | false | false |
+| SECURITY_RESTRICTED | false | true |
+| SECURITY_RELAXED | true | false |
+| PATH_PARAMETER_RENAMED | true | true |
+| SCHEMA_ADDITIONAL_PROPERTIES_EXTENDED | true | false |
+| SCHEMA_ADDITIONAL_PROPERTIES_RESTRICTED | false | true |
+| RESPONSE_ADDITIONAL_PROPERTIES_ALLOWED | true | true |
+| RESPONSE_ADDITIONAL_PROPERTIES_EXTENDED | false | true |
+| RESPONSE_ADDITIONAL_PROPERTIES_RESTRICTED | true | false |
+| SCHEMA_UNIQUE_ITEMS_ADDED | false | true |
+| SCHEMA_UNIQUE_ITEMS_REMOVED | true | false |
+| RESPONSE_UNIQUE_ITEMS_ADDED | true | false |
+| RESPONSE_UNIQUE_ITEMS_REMOVED | false | true |
+| SCHEMA_MIN_PROPERTIES_INCREASED | false | true |
+| SCHEMA_MIN_PROPERTIES_DECREASED | true | false |
+| SCHEMA_MAX_PROPERTIES_INCREASED | true | false |
+| SCHEMA_MAX_PROPERTIES_DECREASED | false | true |
+| RESPONSE_MIN_PROPERTIES_INCREASED | true | false |
+| RESPONSE_MIN_PROPERTIES_DECREASED | false | true |
+| RESPONSE_MAX_PROPERTIES_INCREASED | false | true |
+| RESPONSE_MAX_PROPERTIES_DECREASED | true | false |
+| SCHEMA_MULTIPLE_OF_CHANGED | false | false |
+| SCHEMA_MULTIPLE_OF_EXTENDED | true | false |
+| SCHEMA_MULTIPLE_OF_RESTRICTED | false | true |
+| RESPONSE_MULTIPLE_OF_EXTENDED | false | true |
+| RESPONSE_MULTIPLE_OF_RESTRICTED | true | false |
+| SCHEMA_CONST_CHANGED | false | false |
+| SCHEMA_CONST_ADDED | false | true |
+| SCHEMA_CONST_REMOVED | true | false |
+| RESPONSE_CONST_ADDED | true | false |
+| RESPONSE_CONST_REMOVED | false | true |
+| SCHEMA_DISCRIMINATOR_CHANGED | false | false |
+| SCHEMA_PROPERTY_READ_ONLY_ADDED | false | true |
+| SCHEMA_PROPERTY_READ_ONLY_REMOVED | true | false |
+| RESPONSE_PROPERTY_WRITE_ONLY_ADDED | false | true |
+| RESPONSE_PROPERTY_WRITE_ONLY_REMOVED | true | false |
+| PARAMETER_LOCATION_CHANGED | false | false |
+| PARAMETER_SERIALIZATION_CHANGED | false | false |
+| PARAMETER_EMPTY_VALUE_ALLOWED | true | false |
+| PARAMETER_EMPTY_VALUE_DISALLOWED | false | true |
+| RESPONSE_HEADER_SERIALIZATION_CHANGED | false | false |
+| SECURITY_SCHEME_CHANGED | false | false |
+| SECURITY_FLOW_ADDED | true | false |
+| SECURITY_FLOW_REMOVED | false | true |
+| CALLBACK_ADDED | true | true |
+| CALLBACK_REMOVED | false | true |
+| CALLBACK_DATA_BECAME_REQUIRED | true | false |
+| CALLBACK_DATA_BECAME_OPTIONAL | false | true |
+
+A limit, `pattern`, `format` or `enum` that is introduced is rated like a more restrictive one. `SCHEMA_ALTERNATIVE*` and
+`RESPONSE_ALTERNATIVE*` are changes of `oneOf` and `anyOf`. The names of path parameters are not relevant: `/users/{id}`
+and `/users/{userId}` are the same path. The security requirements of the whole specification are considered for operations
+without own requirements. A security scheme is rated if an operation requires it in both versions.
+
+A `const` is treated like an `enum` with a single value, hence replacing one by the other is only rated if the allowed values
+differ. Exclusive limits are rated by the rules `*_MINIMUM_*` and `*_MAXIMUM_*`. Clients receive the requests of callbacks, hence the
+rules `RESPONSE_*` apply to these requests and the rules `SCHEMA_*` to the responses.
+
+### References to other files
+
+References to other files, e.g. `$ref: 'schemas/pet.yaml#/Pet'`, are followed by the command line tool and the maven plugin.
+They are relative to the file that contains them. References to URLs are not supported.
+
+The Java API only reads other files if the parser is created with `new ApiParser(new FileLoader())`. Do not use it for
+specifications of unknown origin, as they can refer to any file.

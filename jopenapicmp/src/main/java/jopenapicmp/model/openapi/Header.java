@@ -12,5 +12,7 @@ public class Header implements Model {
 	private String description;
 	private Schema schema;
 	private boolean required;
+	/** a boolean */
+	private String explode;
 	private boolean deprecated;
 }

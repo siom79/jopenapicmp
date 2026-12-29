@@ -22,6 +22,20 @@ public interface OutputSink {
 
     void listDiffModelStart(Indent indent);
 
+	default void listDiffStart(Indent indent, String key, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+		listDiffStart(indent, key, changeStatus);
+	}
+
+	/**
+	 * Starts an element of a list that has compatibility changes itself.
+	 *
+	 * @return true if the first attribute of the element follows in the same line
+	 */
+	default boolean listDiffModelStart(Indent indent, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+		listDiffModelStart(indent);
+		return true;
+	}
+
     void objectDiffStart(Indent indent, String key, ChangeStatus changeStatus);
 
 	default void objectDiffStart(Indent indent, String key, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {

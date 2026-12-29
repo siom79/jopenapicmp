@@ -6,12 +6,16 @@ import jopenapicmp.cmp.ApiCompatibilityCheck;
 import jopenapicmp.cmp.ChangeStatus;
 import jopenapicmp.cmp.diff.ObjectDiff;
 import jopenapicmp.model.asyncapi.AsyncApi;
+import jopenapicmp.output.OutputProcessor;
+import jopenapicmp.output.StdoutOutputSink;
 import jopenapicmp.parser.ApiParser;
 import jopenapicmp.util.AccessHelper;
+import jopenapicmp.util.TestUtil;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Set;
 
 class SchemaCompatibilityCheckTest {
 
@@ -389,5 +393,65 @@ class SchemaCompatibilityCheckTest {
 		Assertions.assertThat(AccessHelper.get(objectDiff,
 			"channels.userSignedUp.subscribe.message.oneOf[1]").getChangeStatus()
 		).isEqualTo(ChangeStatus.UNCHANGED);
+	}
+
+	@Test
+	void itemsOfMessages() {
+		assertItems("{type: string}", "{type: integer}", ApiCompatibilityChange.SCHEMA_TYPE_CHANGED);
+		assertItems("{type: object, properties: {a: {const: x}}}", "{type: object, properties: {a: {const: y}}}", ApiCompatibilityChange.SCHEMA_CONST_CHANGED);
+		assertItems("{type: string}", "{type: string}");
+		// a schema for each element
+		assertItems("[{type: string}, {type: string}]", "[{type: string}, {type: integer}]", ApiCompatibilityChange.SCHEMA_TYPE_CHANGED);
+		assertItems("true", "true");
+	}
+
+	@Test
+	void recursiveItemsOfMessages() {
+		String yaml = "asyncapi: 2.6.0\nchannels: {c: {subscribe: {message: {payload: {$ref: '#/components/schemas/Node'}}}}}\n"
+			+ "components: {schemas: {Node: {type: object, properties: {v: {type: %s}, children: {type: array, items: {$ref: '#/components/schemas/Node'}}}}}}\n";
+		ObjectDiff diff = new ApiCompatibilityCheck().check(TestUtil.compareAsyncApiYaml(String.format(yaml, "string"), String.format(yaml, "integer")));
+		Assertions.assertThat(ApiCompatibilityCheck.findBackwardIncompatibleChanges(diff)).containsExactly(ApiCompatibilityChange.SCHEMA_TYPE_CHANGED);
+	}
+
+	@Test
+	void allOfOfMessages() {
+		String a = "{title: a, properties: {a: {type: string}}}";
+		String b = "{title: b, properties: {b: {type: string}}, required: [b]}";
+		String one = "{allOf: [" + a + "]}";
+		String both = "{allOf: [" + a + ", " + b + "]}";
+		Assertions.assertThat(changesOfPayload(one, both)).containsExactly(ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED);
+		Assertions.assertThat(changesOfPayload("{type: object}", "{type: object, allOf: [" + b + "]}")).containsExactly(ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED);
+		Assertions.assertThat(changesOfPayload(both, one)).isEmpty();
+		Assertions.assertThat(changesOfPayload(both, both)).isEmpty();
+		Assertions.assertThat(changesOfPayload(one, one.replace("string", "integer"))).containsExactly(ApiCompatibilityChange.SCHEMA_TYPE_CHANGED);
+		// the property has already been required before
+		Assertions.assertThat(changesOfPayload(both, "{allOf: [" + a + ", " + b + ", {title: c, required: [b]}]}")).isEmpty();
+	}
+
+	@Test
+	void recursiveAllOfOfMessages() {
+		String yaml = "asyncapi: 2.6.0\nchannels: {c: {subscribe: {message: {payload: {$ref: '#/components/schemas/Node'}}}}}\n"
+			+ "components: {schemas: {Base: {properties: {next: {$ref: '#/components/schemas/Node'}, v: {type: %s}}}, Node: {allOf: [{$ref: '#/components/schemas/Base'}%s]}}}\n";
+		ObjectDiff diff = new ApiCompatibilityCheck().check(TestUtil.compareAsyncApiYaml(
+			String.format(yaml, "string", ""), String.format(yaml, "integer", ", {title: n, required: [v]}")));
+		Assertions.assertThat(ApiCompatibilityCheck.findBackwardIncompatibleChanges(diff))
+			.containsExactly(ApiCompatibilityChange.SCHEMA_TYPE_CHANGED, ApiCompatibilityChange.SCHEMA_PROPERTY_REQUIRED_ADDED);
+	}
+
+	private static Set<ApiCompatibilityChange> changesOfPayload(String oldPayload, String newPayload) {
+		String yaml = "asyncapi: 2.6.0\nchannels: {c: {subscribe: {message: {payload: %s}}}}\n";
+		return ApiCompatibilityCheck.findBackwardIncompatibleChanges(new ApiCompatibilityCheck().check(
+			TestUtil.compareAsyncApiYaml(String.format(yaml, oldPayload), String.format(yaml, newPayload))));
+	}
+
+	private static void assertItems(String oldItems, String newItems, ApiCompatibilityChange... expected) {
+		String yaml = "asyncapi: 2.6.0\nchannels: {c: {subscribe: {message: {payload: {type: array, items: %s}}}}}\n";
+		ObjectDiff diff = new ApiCompatibilityCheck().check(TestUtil.compareAsyncApiYaml(String.format(yaml, oldItems), String.format(yaml, newItems)));
+		Assertions.assertThat(ApiCompatibilityCheck.findBackwardIncompatibleChanges(diff)).containsExactly(expected);
+		StdoutOutputSink sink = new StdoutOutputSink();
+		new OutputProcessor(sink).process(diff);
+		for (ApiCompatibilityChange change : expected) {
+			Assertions.assertThat(sink.toString()).contains("# !***").contains("compatibility change: " + change);
+		}
 	}
 }

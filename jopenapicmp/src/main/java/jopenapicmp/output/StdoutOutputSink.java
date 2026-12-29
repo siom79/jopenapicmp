@@ -71,7 +71,12 @@ public class StdoutOutputSink implements OutputSink {
 
 	@Override
 	public void listDiffStart(Indent indent, String key, ChangeStatus changeStatus) {
-		sb.append(indent(indent)).append(key).append(":").append(changeStatus(changeStatus, null)).append("\n");
+		listDiffStart(indent, key, changeStatus, null);
+	}
+
+	@Override
+	public void listDiffStart(Indent indent, String key, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+		sb.append(indent(indent)).append(key).append(":").append(changeStatus(changeStatus, hasCompatibilityChanges)).append("\n");
 	}
 
 	@Override
@@ -87,6 +92,16 @@ public class StdoutOutputSink implements OutputSink {
 	@Override
 	public void listDiffModelStart(Indent indent) {
 		sb.append(indent(indent)).append("- ");
+	}
+
+	@Override
+	public boolean listDiffModelStart(Indent indent, ChangeStatus changeStatus, HasCompatibilityChanges hasCompatibilityChanges) {
+		if (hasCompatibilityChanges.getApiCompatibilityChanges().isEmpty()) {
+			listDiffModelStart(indent);
+			return true;
+		}
+		sb.append(indent(indent)).append("-").append(changeStatus(changeStatus, hasCompatibilityChanges)).append("\n");
+		return false;
 	}
 
 	@Override

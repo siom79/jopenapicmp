@@ -11,9 +11,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class OutputSinkTest {
 
-	/** Sinks written before the compatibility changes of objects were passed must still be notified. */
+	/** Sinks written before the compatibility changes of objects and lists were passed must still be notified. */
 	@Test
-	void objectDiffStartDelegatesToMethodWithoutCompatibilityChanges() {
+	void delegatesToMethodsWithoutCompatibilityChanges() {
 		List<String> started = new ArrayList<>();
 		OutputSink sink = new OutputSink() {
 			@Override
@@ -43,6 +43,7 @@ class OutputSinkTest {
 
 			@Override
 			public void listDiffStart(Indent indent, String key, ChangeStatus changeStatus) {
+				started.add(key + " " + changeStatus);
 			}
 
 			@Override
@@ -55,11 +56,15 @@ class OutputSinkTest {
 
 			@Override
 			public void listDiffModelStart(Indent indent) {
+				started.add("-");
 			}
 		};
 
 		sink.objectDiffStart(new Indent(0, false), "get", ChangeStatus.ADDED, null);
+		sink.listDiffStart(new Indent(0, false), "enum", ChangeStatus.REMOVED, null);
+		boolean sameLine = sink.listDiffModelStart(new Indent(0, false), ChangeStatus.ADDED, null);
 
-		assertThat(started).containsExactly("get ADDED");
+		assertThat(started).containsExactly("get ADDED", "enum REMOVED", "-");
+		assertThat(sameLine).isTrue();
 	}
 }

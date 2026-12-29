@@ -6,6 +6,8 @@ import jopenapicmp.config.Config;
 import java.util.Stack;
 
 public class CliParser {
+    public static final String USAGE = "Usage: [-o <path> | --old <path>] [-n <path> | --new <path>] [--html-file <path>] [--fail-on-incompatible]\n" +
+        "Exit codes: 0 = success, 1 = backward incompatible changes (only with --fail-on-incompatible), 2 = error";
 
     public Config parse(String[] args) {
         Config config = new Config();
@@ -21,8 +23,7 @@ public class CliParser {
                     throw new JAsyncApiCmpUserException("Missing argument for option -o/--old.");
                 }
                 config.setOldPath(pop);
-            }
-            if ("-n".equals(arg) || "--new".equals(arg)) {
+            } else if ("-n".equals(arg) || "--new".equals(arg)) {
                 if (argStack.isEmpty()) {
                     throw new JAsyncApiCmpUserException("Missing argument for option -n/--new.");
                 }
@@ -31,8 +32,7 @@ public class CliParser {
                     throw new JAsyncApiCmpUserException("Missing argument for option -n/--new.");
                 }
                 config.setNewPath(pop);
-            }
-            if ("--html-file".equals(arg)) {
+            } else if ("--html-file".equals(arg)) {
                 if (argStack.isEmpty()) {
                     throw new JAsyncApiCmpUserException("Missing argument for option --html-file.");
                 }
@@ -41,10 +41,12 @@ public class CliParser {
                     throw new JAsyncApiCmpUserException("Missing argument for option --html-file.");
                 }
                 config.setHtmlFile(pop);
-            }
-            if ("-h".equals(arg) || "--help".equals(arg)) {
-                String message = "Usage: [-o <path> | --old <path>] [-n <path> | --new <path>] [--html-file <path>]";
-                throw new JAsyncApiCmpUserException(message);
+            } else if ("--fail-on-incompatible".equals(arg)) {
+                config.setFailOnIncompatible(true);
+            } else if ("-h".equals(arg) || "--help".equals(arg)) {
+                config.setHelp(true);
+            } else {
+                throw new JAsyncApiCmpUserException("Unknown argument: " + arg + ". Try argument -h or --help.");
             }
         }
         return config;

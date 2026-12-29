@@ -1,5 +1,6 @@
 package jopenapicmp.output;
 
+import jopenapicmp.cmp.ApiCompatibilityCheck;
 import jopenapicmp.cmp.diff.ObjectDiff;
 import jopenapicmp.util.TestUtil;
 import org.assertj.core.api.Assertions;
@@ -131,6 +132,7 @@ public class OpenApiStdoutYamlOutputTest {
 			"    get: # ===\n" +
 			"      operationId: getPets # ===\n" +
 			"  /food: # +++\n" +
+			"    get: # +++\n" +
 			"      operationId: postPets # +++\n");
 	}
 
@@ -172,7 +174,41 @@ public class OpenApiStdoutYamlOutputTest {
 			"    get: # ===\n" +
 			"      operationId: getPets # ===\n" +
 			"  /food: # ---\n" +
+			"    get: # ---\n" +
 			"      operationId: postPets # ---\n");
+	}
+
+	@Test
+	public void additionalPropertiesAndCallbacks() {
+		String yaml = "openapi: 3.0.0\npaths: {/a: {post: {callbacks: {c: {'{$url}': {post: {requestBody: {content: {a/a: {schema: {type: object%s}}}}}}}}}}}\n";
+		Assertions.assertThat(ratedOutput(String.format(yaml, ""), String.format(yaml, ", additionalProperties: false"))).contains(
+			"        c: # ===\n" +
+			"          {$url}: # ===\n" +
+			"            post: # ===\n",
+			"additionalProperties: false # !+++, compatibility change: RESPONSE_ADDITIONAL_PROPERTIES_RESTRICTED\n");
+		Assertions.assertThat(ratedOutput(String.format(yaml, ", additionalProperties: true"), String.format(yaml, ", additionalProperties: false")))
+			.contains("additionalProperties: false # !***");
+		Assertions.assertThat(ratedOutput(String.format(yaml, ", additionalProperties: false"), String.format(yaml, ", additionalProperties: {type: string}")))
+			.contains("additionalProperties: # ===, compatibility change: RESPONSE_ADDITIONAL_PROPERTIES_ALLOWED\n", "type: string # +++");
+	}
+
+	@Test
+	public void ratedElementsOfLists() {
+		String yaml = "openapi: 3.0.0\npaths: {/a: {get: {parameters: [%s]}}}\n";
+		Assertions.assertThat(ratedOutput(String.format(yaml, "{name: q, in: query}"), String.format(yaml, ""))).contains(
+			"        - # !---, compatibility change: PARAMETER_REMOVED\n" +
+			"          name: q # ---\n" +
+			"          in: query # ---\n");
+		Assertions.assertThat(ratedOutput(String.format(yaml, "{name: q, in: query, schema: {type: string}}"),
+			String.format(yaml, "{name: q, in: query, explode: false, schema: {type: string, enum: [A], default: A, deprecated: true}}")))
+			.contains("explode: false # +++", "defaultValue: A # +++", "deprecated: true # *** old: false")
+			.contains("            enumeration: # !+++, compatibility change: SCHEMA_ENUM_ADDED\n              - A # +++\n");
+	}
+
+	private static String ratedOutput(String oldYaml, String newYaml) {
+		StdoutOutputSink sink = new StdoutOutputSink();
+		new OutputProcessor(sink).process(new ApiCompatibilityCheck().check(TestUtil.compareOpenApiYaml(oldYaml, newYaml)));
+		return sink.toString();
 	}
 
 	@Test

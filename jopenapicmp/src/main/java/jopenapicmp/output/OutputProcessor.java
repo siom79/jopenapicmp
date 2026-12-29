@@ -3,7 +3,9 @@ package jopenapicmp.output;
 import jopenapicmp.JAsyncApiCmpTechnicalException;
 import jopenapicmp.cmp.ChangeStatus;
 import jopenapicmp.cmp.diff.*;
+import jopenapicmp.model.BooleanSchema;
 import jopenapicmp.model.Model;
+import jopenapicmp.model.openapi.Callback;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -68,6 +70,11 @@ public class OutputProcessor {
 				printObjectDiff(ot, indent, objectDiffEntry.getKey(), objectDiffEntry.getValue());
 			}
 			for (Map.Entry<String, MapDiff> mapDiffEntry : objectDiff.getMapDiffs().entrySet()) {
+				if (objectDiff.getType() == Callback.class) {
+					// the entries are the attributes of the callback
+					mapDiffEntry.getValue().getMapDiffEntries().forEach((key, value) -> printMapDiffEntries(ot, indent, key, value));
+					continue;
+				}
 				printMapDiff(ot, indent, mapDiffEntry.getKey(), mapDiffEntry.getValue());
 			}
 			for (Map.Entry<String, ListDiff> listDiffEntry : objectDiff.getListDiffs().entrySet()) {
@@ -92,18 +99,47 @@ public class OutputProcessor {
 
 	private boolean printRefField(OutputSink ot, Indent indent, ObjectDiff objectDiff) {
 		StringDiff stringDiff = objectDiff.getStringDiffs().get("ref");
-		if (stringDiff != null && !stringDiff.isNull()) {
+		if (stringDiff != null && !stringDiff.isNull() && isPrintedElsewhere(stringDiff.getOldValue()) && isPrintedElsewhere(stringDiff.getNewValue())) {
 			ot.stringDiff(indent, "ref", stringDiff.getOldValue(), stringDiff.getNewValue(), stringDiff.getChangeStatus(), null);
 			return true;
 		}
 		return false;
 	}
 
+	/** The content of other files is not part of the output, hence it has to be printed at the place of the reference. */
+	private static boolean isPrintedElsewhere(String reference) {
+		return reference == null || reference.startsWith("#");
+	}
+
 	private void printListDiff(OutputSink ot, Indent indent, String key, ListDiff listDiff) {
-        if (!listDiff.isEmpty()) {
-            ot.listDiffStart(indent, key, listDiff.getChangeStatus());
+        List<?> wholeList = null;
+        if (listDiff.isEmpty()) {
+            // the comparison does not create entries if the attribute is missing in one of the versions
+            if (listDiff.getChangeStatus() == ChangeStatus.ADDED) {
+                wholeList = listDiff.getNewValue();
+            } else if (listDiff.getChangeStatus() == ChangeStatus.REMOVED) {
+                wholeList = listDiff.getOldValue();
+            }
+        }
+        boolean hasElements = !listDiff.isEmpty() || wholeList != null && !wholeList.isEmpty();
+        if (hasElements || !listDiff.getApiCompatibilityChanges().isEmpty()) {
+            ot.listDiffStart(indent, key, listDiff.getChangeStatus(), listDiff);
             for (ListDiff.ListDiffEntry<?> listDiffEntry : listDiff.getListDiffsEntries()) {
                 printListDiffEntries(ot, indent.incDefault(), listDiffEntry);
+            }
+            if (wholeList != null) {
+                printList(ot, indent.incDefault(), wholeList, listDiff.getChangeStatus());
+            }
+        }
+    }
+
+    private void printList(OutputSink ot, Indent indent, List<?> list, ChangeStatus changeStatus) {
+        for (Object element : list) {
+            if (element instanceof Model) {
+                ot.listDiffModelStart(indent);
+                printModel(ot, indent.incListIndent().nextTimeNoIndent(), (Model) element, changeStatus);
+            } else {
+                ot.listDiffEntryString(indent, element, changeStatus, null);
             }
         }
     }
@@ -120,10 +156,11 @@ public class OutputProcessor {
 						break;
             }
         } else if (listDiffEntry.getType() == ListDiff.ListDiffEntryType.MODEL) {
-            ot.listDiffModelStart(indent);
+            boolean sameLine = ot.listDiffModelStart(indent, listDiffEntry.getChangeStatus(), listDiffEntry);
             ObjectDiff objectDiff = listDiffEntry.getObjectDiff();
             if (!objectDiff.isNull()) {
-                printObjectDiff(ot, indent.incListIndent().nextTimeNoIndent(), objectDiff);
+                Indent elementIndent = indent.incListIndent();
+                printObjectDiff(ot, sameLine ? elementIndent.nextTimeNoIndent() : elementIndent, objectDiff);
             }
         }
     }
@@ -150,7 +187,13 @@ public class OutputProcessor {
     }
 
     private void printObjectDiff(OutputSink ot, Indent indent, String key, ObjectDiff objectDiff) {
-        if (!objectDiff.isNull()) {
+        String oldBoolean = BooleanSchema.of(objectDiff.getOldValue());
+        String newBoolean = BooleanSchema.of(objectDiff.getNewValue());
+        boolean onlyBooleans = (oldBoolean != null || objectDiff.getOldValue() == null) && (newBoolean != null || objectDiff.getNewValue() == null);
+        if (!objectDiff.isNull() && onlyBooleans) {
+            ChangeStatus status = StringDiff.compare(null, null, oldBoolean, newBoolean).getChangeStatus();
+            ot.stringDiff(indent, key, oldBoolean, newBoolean, status, objectDiff);
+        } else if (!objectDiff.isNull()) {
             ot.objectDiffStart(indent, key, objectDiff.getChangeStatus(), objectDiff);
             printObjectDiff(ot, indent.incDefault(), objectDiff);
         }
@@ -205,12 +248,17 @@ public class OutputProcessor {
 									os.listDiffStart(indent, field.getName(), changeStatus);
 									for (Object m : list) {
 										os.listDiffEntryMap(indent.incDefault());
-										printModel(os, indent.incDefault().incListIndent().nextTimeNoIndent(), (Model) m, ChangeStatus.ADDED);
+										printModel(os, indent.incDefault().incListIndent().nextTimeNoIndent(), (Model) m, changeStatus);
 									}
 								}
 							}
 						} else if (Model.class.isAssignableFrom(type)) {
 							Model m = (Model) value;
+							if (BooleanSchema.of(m) != null) {
+								os.stringDiff(indent, field.getName(), BooleanSchema.of(m), changeStatus, null);
+								continue;
+							}
+							os.objectDiffStart(indent, field.getName(), changeStatus);
 							printModel(os, indent.incDefault(), m, changeStatus);
 						}
 					}
