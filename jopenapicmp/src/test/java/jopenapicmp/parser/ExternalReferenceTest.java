@@ -67,6 +67,14 @@ class ExternalReferenceTest {
 	}
 
 	@Test
+	void otherFilesCanBeLargerThanTheDefaultLimitOfSnakeYaml() throws IOException {
+		write("api.yaml", api("large.yaml"));
+		write("large.yaml", "#" + "x".repeat(4_000_000) + "\ntype: integer\n");
+
+		assertThat(schemaOf(parse("api.yaml")).getType()).isEqualTo("integer");
+	}
+
+	@Test
 	void unresolvableReferences() throws IOException {
 		write("missing.yaml", api("x.yaml"));
 		write("pointer.yaml", api("empty.yaml#/x"));

@@ -3,6 +3,10 @@ Versions
 
 The following versions of jopenapicmp are available:
 
+1.0.1 (unreleased)
+------------------
+* Fixed: YAML files with more than 3 MB could not be parsed, the limit is now 50 million characters
+
 1.0.0 (2026-12-29)
 ------------------
 * Recursive schemas are supported

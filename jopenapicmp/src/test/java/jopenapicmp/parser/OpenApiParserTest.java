@@ -6,6 +6,7 @@ import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
@@ -58,6 +59,15 @@ public class OpenApiParserTest {
 		Assertions.assertThat(api.getPaths().get("/pets").getParameters().get(0).getSchema().getType()).isEqualTo("array");
 		Assertions.assertThat(api.getPaths().get("/pets").getParameters().get(0).getSchema().getItems().getType()).isEqualTo("string");
 		Assertions.assertThat(api.getPaths().get("/pets").getParameters().get(0).getStyle()).isEqualTo("simple");
+	}
+
+	@Test
+	void yamlLargerThanTheDefaultLimitOfSnakeYaml() {
+		String yaml = "openapi: 3.0.0\ninfo: {title: large}\n#" + "x".repeat(4_000_000) + "\npaths: {/a: {}}\n";
+
+		OpenApi api = (OpenApi) new ApiParser().parse(yaml.getBytes(StandardCharsets.UTF_8), "/path");
+
+		Assertions.assertThat(api.getPaths()).containsKey("/a");
 	}
 
 	@Test

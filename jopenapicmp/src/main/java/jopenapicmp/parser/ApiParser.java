@@ -5,12 +5,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
 import jopenapicmp.JAsyncApiCmpUserException;
 import jopenapicmp.loader.FileLoader;
 import jopenapicmp.model.Api;
 import jopenapicmp.model.asyncapi.AsyncApi;
 import jopenapicmp.model.openapi.OpenApi;
+import org.yaml.snakeyaml.LoaderOptions;
 
 import java.io.IOException;
 
@@ -19,6 +21,9 @@ public class ApiParser {
     private enum Format {
         JSON, YAML
     }
+
+	/** The default of SnakeYAML (3 MiB) is too small for large specifications, no limit would be unsafe for unknown ones. */
+	private static final int MAX_YAML_CODE_POINTS = 50_000_000;
 
 	/** null if the specification must not refer to other files */
 	private final FileLoader fileLoader;
@@ -67,7 +72,7 @@ public class ApiParser {
 	}
 
 	Api parseYaml(byte[] file, String filePath) {
-        ObjectMapper mapper = new YAMLMapper();
+        ObjectMapper mapper = createYamlMapper();
         mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         mapper.registerModule(new SimpleModule().addDeserializer(Integer.class, new CountDeserializer()));
         try {
@@ -102,12 +107,18 @@ public class ApiParser {
 
 	private JsonNode readExternalDocument(String path) {
 		byte[] file = fileLoader.loadFileFromDisc(path);
-		ObjectMapper mapper = detectFormat(file) == Format.JSON ? new ObjectMapper() : new YAMLMapper();
+		ObjectMapper mapper = detectFormat(file) == Format.JSON ? new ObjectMapper() : createYamlMapper();
 		try {
 			return mapper.readTree(file);
 		} catch (IOException e) {
 			throw new JAsyncApiCmpUserException("Failed to parse " + path + ": " + e.getMessage(), e);
 		}
+	}
+
+	private static ObjectMapper createYamlMapper() {
+		LoaderOptions loaderOptions = new LoaderOptions();
+		loaderOptions.setCodePointLimit(MAX_YAML_CODE_POINTS);
+		return new YAMLMapper(YAMLFactory.builder().loaderOptions(loaderOptions).build());
 	}
 
     private Format detectFormat(byte[] file) {
